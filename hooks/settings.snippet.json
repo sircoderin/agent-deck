@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I ~/.claude/hooks/vault-title-sync.py 2>/dev/null || true"
+          }
+        ]
+      }
+    ]
+  }
+}

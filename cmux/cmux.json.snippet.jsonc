@@ -1,0 +1,6 @@
+// Merge into ~/.config/cmux/cmux.json, then run: cmux reload-config
+// Makes the sidebar's + button (and every other way of creating a space)
+// add new spaces at the bottom of the list.
+{
+  "app": { "newWorkspacePlacement": "end" }
+}
