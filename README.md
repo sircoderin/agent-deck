@@ -58,4 +58,4 @@ Select the sidebar with `cmux sidebar open herdr-style`.
 
 ## License
 
-No license is set yet.
+MIT, see [LICENSE](LICENSE).
