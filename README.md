@@ -5,7 +5,7 @@ A custom [cmux](https://github.com/manaflow-ai/cmux) sidebar in the style of her
 ## Sidebar sections
 
 - **Spaces**: your cmux workspaces, with a + button to add a new one (placed at the bottom, see the config snippet).
-- **Agents**: running agent sessions, one row per agent tab, with subagents shown as a tree under their parent.
+- **Agents**: running agent sessions, one row per agent tab, grouped by what needs you (Needs input, Working, Done, Idle), with subagents shown as a tree under their parent.
 
 ## Requirements
 
@@ -43,10 +43,10 @@ Select the sidebar with `cmux sidebar open herdr-style`.
 
 - Click a row to focus that space or agent tab.
 - Double-click a row to rename it inline.
-- Right-click a space: rename, pin, mark read, move, close.
-- Right-click an agent: rename, pin, mark read, move, close.
-- Close asks inline for confirmation before force-closing.
-- Closing a space's only tab closes the space.
+- Right-click a space: Rename, Pin/Unpin, Mark as Read/Unread, Move (up, down, to top), Close Others, Close.
+- Right-click an agent: Rename, Pin/Unpin, Mark as Read/Unread, Move to New Space, Close.
+- An agent's Close asks inline before force-closing its tab. If the agent is its space's only tab, the item reads Close Space and closes the whole space, since cmux won't close a space's last tab on its own.
+- Renaming to an empty name restores the automatic name.
 
 ## Known limits
 
