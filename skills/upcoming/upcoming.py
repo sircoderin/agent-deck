@@ -16,6 +16,7 @@ from pathlib import Path
 CMUX = Path.home() / ".config" / "cmux"
 DATA = CMUX / "upcoming.json"
 SIDEBAR = CMUX / "sidebars" / "herdr-style.js"
+SESSIONS = Path.home() / ".claude" / "projects"
 DATA_LINE = re.compile(r"^const UPCOMING = .*; // upcoming:data$", re.M)
 
 
@@ -50,6 +51,19 @@ def save(tasks):
     write(SIDEBAR, js)  # cmux reloads it by itself
 
 
+def session_link(session):
+    """The session and the folder `claude --resume` has to run in, or {} if it isn't saved here."""
+    if not re.fullmatch(r"[0-9a-f-]{36}", session):
+        return {}
+    for path in SESSIONS.glob(f"*/{session}.jsonl"):
+        with open(path, encoding="utf-8") as lines:
+            for line in lines:
+                cwd = json.loads(line).get("cwd")
+                if cwd:
+                    return {"session": session, "dir": cwd}
+    return {}
+
+
 def next_month(task):
     d = date.fromisoformat(task["date"])
     while True:
@@ -75,8 +89,9 @@ def main():
     add.add_argument("date", type=date.fromisoformat, help="YYYY-MM-DD")
     add.add_argument("title")
     add.add_argument("--monthly", action="store_true")
-    for name in ("rm", "done"):
+    for name in ("rm", "done", "link"):
         sub.add_parser(name).add_argument("id", type=int)
+    sub.choices["link"].add_argument("session", help="Claude session id to open on click, or none")
     args = parser.parse_args()
 
     tasks = load()
@@ -84,12 +99,20 @@ def main():
         task = {"id": max((t["id"] for t in tasks), default=0) + 1, "date": args.date.isoformat(), "title": args.title}
         if args.monthly:
             task["day"] = args.date.day
+        task.update(session_link(os.environ.get("CLAUDE_CODE_SESSION_ID", "")))
         tasks.append(task)
-    elif args.cmd in ("rm", "done"):
+    elif args.cmd in ("rm", "done", "link"):
         task = next((t for t in tasks if t["id"] == args.id), None)
         if not task:
             sys.exit(f"No task with id {args.id}.")
-        if args.cmd == "done" and "day" in task:
+        if args.cmd == "link":
+            link = session_link(args.session)
+            if not link and args.session != "none":
+                sys.exit(f"No saved Claude session {args.session}.")
+            task.pop("session", None)
+            task.pop("dir", None)
+            task.update(link)
+        elif args.cmd == "done" and "day" in task:
             task["date"] = next_month(task)
         else:
             tasks.remove(task)

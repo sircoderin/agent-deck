@@ -540,19 +540,35 @@ function fmtDay(iso) {
   return weekday + " " + d + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1];
 }
 
+// A task can carry the Claude session it came from. Go to that session's tab if it is
+// open, else resume it in a new tab.
+function openTaskSession(t) {
+  for (const w of data.workspaces() ?? [])
+    for (const a of w.agents ?? [])
+      if (a.status !== "ended" && a.surfaceId && a.id === t.session)
+        return focusAgent({ surfaceId: a.surfaceId, wsId: w.id });
+  cmux("surface.create", {
+    workspace_id: data.selectedId(),
+    working_directory: t.dir,
+    initial_input: "claude --resume " + t.session + "\r",
+    focus: true,
+  });
+}
+
 function upcomingRow(t, i) {
   // Orange on the day, red when late.
   const due = (later) => () => (t.date < today() ? "#FF3B30" : t.date === today() ? "#FF9F0A" : later);
   const dot = Circle({ size: 7 });
-  return HStack({ spacing: 7 }, [
+  const row = HStack({ spacing: 7 }, [
     ZStack({}, [
       i === 0 ? dot.fill(due("#8e8e93")) : dot.fill("clear").stroke(due("#8e8e9399")).strokeWidth(1.2),
     ]).frame({ width: 14, height: 14 }),
     Text(fmtDay(t.date)).font(11).color(due("tertiary")).lineLimit(1)
       .frame({ minWidth: 70, maxWidth: 70, alignment: "leading" }),
-    Text(t.title).font(12).color(due("secondary")).lineLimit(2).truncation("tail")
+    Text(t.title).font(12).color(due("secondary")).lineLimit(3).truncation("tail")
       .frame({ maxWidth: "infinity", alignment: "leading" }),
-  ]).paddingHorizontal(8).paddingVertical(3).frame({ maxWidth: "infinity" });
+  ]).paddingHorizontal(8).paddingVertical(3).cornerRadius(8).frame({ maxWidth: "infinity" });
+  return t.session ? row.hoverBackground(HOVER_WASH).cursor("pointer").onTap(() => openTaskSession(t)) : row;
 }
 
 // --- root ---------------------------------------------------------------------------

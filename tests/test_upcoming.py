@@ -21,8 +21,8 @@ class UpcomingTest(unittest.TestCase):
         self.sidebar.parent.mkdir(parents=True)
         self.sidebar.write_text(EMPTY)
 
-    def run_cli(self, *args, ok=True):
-        env = {**os.environ, "HOME": str(self.home)}
+    def run_cli(self, *args, ok=True, session=""):
+        env = {**os.environ, "HOME": str(self.home), "CLAUDE_CODE_SESSION_ID": session}
         r = subprocess.run([sys.executable, str(SCRIPT), *args], env=env, capture_output=True, text=True)
         self.assertEqual(r.returncode == 0, ok, r.stdout + r.stderr)
         return r.stdout + r.stderr
@@ -103,6 +103,33 @@ class UpcomingTest(unittest.TestCase):
         self.sidebar.write_text(EMPTY)
         self.run_cli("sync")
         self.assertEqual(self.shown(), self.tasks())
+
+    def make_session(self, session):
+        folder = self.home / ".claude/projects/-work-demo"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{session}.jsonl").write_text('{"type":"summary"}\n{"cwd":"/work/demo"}\n{"cwd":"/work/demo/sub"}\n')
+
+    def test_add_remembers_the_session_it_came_from(self):
+        session = "11111111-2222-3333-4444-555555555555"
+        self.make_session(session)
+        self.run_cli("add", "2099-01-01", "A", session=session)
+        self.assertEqual((self.shown()[0]["session"], self.shown()[0]["dir"]), (session, "/work/demo"))
+
+    def test_add_without_a_saved_session(self):
+        self.run_cli("add", "2099-01-01", "A", session="11111111-2222-3333-4444-555555555555")
+        self.assertNotIn("session", self.tasks()[0])
+
+    def test_link_and_unlink(self):
+        session = "11111111-2222-3333-4444-555555555555"
+        self.make_session(session)
+        self.run_cli("add", "2099-01-01", "A")
+        self.run_cli("link", "1", session)
+        self.assertEqual(self.tasks()[0]["dir"], "/work/demo")
+        self.run_cli("link", "1", "*", ok=False)
+        self.run_cli("link", "1", "$(touch x)", ok=False)
+        self.assertEqual(self.tasks()[0]["session"], session)
+        self.run_cli("link", "1", "none")
+        self.assertNotIn("session", self.tasks()[0])
 
 
 if __name__ == "__main__":
