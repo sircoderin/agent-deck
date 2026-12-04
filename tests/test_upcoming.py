@@ -131,6 +131,21 @@ class UpcomingTest(unittest.TestCase):
         self.run_cli("link", "1", "none")
         self.assertNotIn("session", self.tasks()[0])
 
+    def test_description(self):
+        self.run_cli("add", "2099-01-01", "A", "--description", "Long details")
+        self.assertEqual(self.shown()[0]["description"], "Long details")
+        self.assertIn("Long details", self.run_cli("list"))
+        self.run_cli("edit", "1", "--description", "")
+        self.assertNotIn("description", self.tasks()[0])
+
+    def test_edit_keeps_everything_else(self):
+        session = "11111111-2222-3333-4444-555555555555"
+        self.make_session(session)
+        self.run_cli("add", "2099-01-31", "A", "--monthly", session=session)
+        self.run_cli("edit", "1", "--title", "B", "--date", "2099-03-05")
+        t = self.tasks()[0]
+        self.assertEqual((t["id"], t["title"], t["date"], t["day"], t["session"]), (1, "B", "2099-03-05", 5, session))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -555,20 +555,36 @@ function openTaskSession(t) {
   });
 }
 
-function upcomingRow(t, i) {
+const [openTask, setOpenTask] = signal(null); // id of the task showing its description
+
+function upcomingRow(t) {
   // Orange on the day, red when late.
   const due = (later) => () => (t.date < today() ? "#FF3B30" : t.date === today() ? "#FF9F0A" : later);
-  const dot = Circle({ size: 7 });
-  const row = HStack({ spacing: 7 }, [
-    ZStack({}, [
-      i === 0 ? dot.fill(due("#8e8e93")) : dot.fill("clear").stroke(due("#8e8e9399")).strokeWidth(1.2),
-    ]).frame({ width: 14, height: 14 }),
+  const main = HStack({ spacing: 7 }, [
+    ZStack({}, [Circle({ size: 7 }).fill("clear").stroke(due("#8e8e9399")).strokeWidth(1.2)])
+      .frame({ width: 14, height: 14 }),
     Text(fmtDay(t.date)).font(11).color(due("tertiary")).lineLimit(1)
       .frame({ minWidth: 70, maxWidth: 70, alignment: "leading" }),
     Text(t.title).font(12).color(due("secondary")).lineLimit(3).truncation("tail")
       .frame({ maxWidth: "infinity", alignment: "leading" }),
+  ]).frame({ maxWidth: "infinity" });
+  if (t.session) main.cursor("pointer").onTap(() => openTaskSession(t));
+  const isOpen = () => openTask() === t.id;
+  const row = VStack({ alignment: "leading", spacing: 2 }, [
+    HStack({ spacing: 4 }, [
+      main,
+      ...(t.description
+        ? [Image("chevron.right").font(9).weight("semibold").color("tertiary")
+            .rotation(() => (isOpen() ? 90 : 0))
+            .padding(4).cornerRadius(6).hoverBackground("#7f7f7f33").cursor("pointer")
+            .onTap(() => setOpenTask(isOpen() ? null : t.id))]
+        : []),
+    ]),
+    ForEach({ items: () => (isOpen() ? [t] : []), key: (x) => String(x.id) }, () =>
+      Text(t.description).font(11).color("tertiary").paddingLeading(21)
+        .frame({ maxWidth: "infinity", alignment: "leading" })),
   ]).paddingHorizontal(8).paddingVertical(3).cornerRadius(8).frame({ maxWidth: "infinity" });
-  return t.session ? row.hoverBackground(HOVER_WASH).cursor("pointer").onTap(() => openTaskSession(t)) : row;
+  return t.session || t.description ? row.hoverBackground(HOVER_WASH) : row;
 }
 
 // --- root ---------------------------------------------------------------------------

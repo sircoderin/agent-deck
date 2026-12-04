@@ -7,9 +7,10 @@
 ## What it does
 
 - An Upcoming section below Agents, sorted by date. Each row shows a dot, the date (`Mon 7 Dec`) and the task.
-- The next task has a filled dot, the others an outline. A task turns orange on its day and red when late.
+- A task turns orange on its day and red when late.
 - Tasks are added, removed and marked done by asking Claude in any session. Done removes a task; a monthly task moves to the next month instead.
 - Clicking a task opens the Claude session it is linked to: its tab if open, otherwise the session resumes in a new tab. Tasks link to the session they were added from.
+- A task can have a description, hidden until its arrow is clicked, so titles stay short.
 
 ## Constraints
 
@@ -25,7 +26,7 @@
 ## Parts
 
 - `~/.config/cmux/upcoming.json`: the tasks, and the only source of truth. Location approved by the user.
-- `skills/upcoming/` (installed to `~/.claude/skills/upcoming/`): `SKILL.md` and `upcoming.py` with `list`, `add`, `rm`, `done`, `link` and `sync`. Every change rewrites one marked data line in the installed sidebar.
+- `skills/upcoming/` (installed to `~/.claude/skills/upcoming/`): `SKILL.md` and `upcoming.py` with `list`, `add`, `edit`, `rm`, `done`, `link` and `sync`. Every change rewrites one marked data line in the installed sidebar.
 - `sidebars/herdr-style.js`: the section, with an empty data line in the repo copy.
 - `install.sh`: installs the skill and runs `sync` after copying the sidebar, so tasks survive a reinstall.
 

@@ -76,6 +76,8 @@ def next_month(task):
 def show(tasks):
     for t in tasks:
         print(f"{t['id']}  {t['date']}  {t['title']}{'  (monthly)' if 'day' in t else ''}")
+        if "description" in t:
+            print(f"     {t['description']}")
     if not tasks:
         print("No upcoming tasks.")
 
@@ -89,9 +91,14 @@ def main():
     add.add_argument("date", type=date.fromisoformat, help="YYYY-MM-DD")
     add.add_argument("title")
     add.add_argument("--monthly", action="store_true")
-    for name in ("rm", "done", "link"):
+    for name in ("rm", "done", "link", "edit"):
         sub.add_parser(name).add_argument("id", type=int)
     sub.choices["link"].add_argument("session", help="Claude session id to open on click, or none")
+    edit = sub.choices["edit"]
+    edit.add_argument("--date", type=date.fromisoformat, help="YYYY-MM-DD")
+    edit.add_argument("--title")
+    for p in (add, edit):
+        p.add_argument("--description", help="details, hidden until opened in the sidebar")
     args = parser.parse_args()
 
     tasks = load()
@@ -99,9 +106,11 @@ def main():
         task = {"id": max((t["id"] for t in tasks), default=0) + 1, "date": args.date.isoformat(), "title": args.title}
         if args.monthly:
             task["day"] = args.date.day
+        if args.description:
+            task["description"] = args.description
         task.update(session_link(os.environ.get("CLAUDE_CODE_SESSION_ID", "")))
         tasks.append(task)
-    elif args.cmd in ("rm", "done", "link"):
+    elif args.cmd in ("rm", "done", "link", "edit"):
         task = next((t for t in tasks if t["id"] == args.id), None)
         if not task:
             sys.exit(f"No task with id {args.id}.")
@@ -112,6 +121,17 @@ def main():
             task.pop("session", None)
             task.pop("dir", None)
             task.update(link)
+        elif args.cmd == "edit":
+            if args.date:
+                task["date"] = args.date.isoformat()
+                if "day" in task:
+                    task["day"] = args.date.day
+            if args.title:
+                task["title"] = args.title
+            if args.description is not None:
+                task["description"] = args.description
+            if not task.get("description"):
+                task.pop("description", None)
         elif args.cmd == "done" and "day" in task:
             task["date"] = next_month(task)
         else:

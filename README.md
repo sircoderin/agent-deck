@@ -50,7 +50,7 @@ Select the sidebar with `cmux sidebar open herdr-style`.
 - Right-click an agent: Rename, Pin/Unpin, Mark as Read/Unread, Move to New Space, Close.
 - An agent's Close asks inline before force-closing its tab. If the agent is its space's only tab, the item reads Close Space and closes the whole space, since cmux won't close a space's last tab on its own.
 - Renaming to an empty name restores the automatic name.
-- Click an Upcoming task to open the Claude session it was added from.
+- Click an Upcoming task to open the Claude session it was added from. The arrow shows its description, if it has one.
 - To change the Upcoming list, ask Claude Code in any session ("add renew library card on 1 March to upcoming"), or run `python3 ~/.claude/skills/upcoming/upcoming.py --help`.
 
 Upcoming tasks are stored in `~/.config/cmux/upcoming.json` and copied into the installed sidebar, because sidebars cannot read files. Don't copy the installed sidebar back into a public repo: it contains your tasks.
