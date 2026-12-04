@@ -1,7 +1,8 @@
-// herdr-style: a calm two-part sidebar modelled on Herdr's left rail.
+// herdr-style: a calm sidebar modelled on Herdr's left rail.
 //   Spaces  - one row per workspace: colored letter badge, name, git branch.
 //   Agents  - every coding-agent session, grouped by what needs you:
 //             Needs input -> Working -> Done (unseen) -> Idle.
+//   Upcoming - dated tasks (hidden when there are none).
 // Rows are tappable (select workspace / focus the agent's terminal) and the
 // workspace list is drag-reorderable. Neutral gray washes (#7f7f7f..) are used
 // for highlights so it reads the same on light and dark themes.
@@ -300,7 +301,7 @@ const agentEntries = computed(() => {
   return out;
 });
 
-// --- header (shared by both sections) ----------------------------------------------
+// --- header (shared by all sections) ----------------------------------------------
 function sectionHeader(title, trailing) {
   return HStack({ spacing: 6 }, [
     Text(title).font(11).weight("medium").color("tertiary"),
@@ -523,6 +524,37 @@ function groupHeader(e) {
   ]).paddingHorizontal(10).paddingTop(8).paddingBottom(1);
 }
 
+// --- upcoming ------------------------------------------------------------------------
+// Sidebars can't read files, so skills/upcoming/upcoming.py rewrites the next line in the
+// INSTALLED copy, sorted by date. It stays empty in the repo: the tasks are private.
+const UPCOMING = []; // upcoming:data
+
+const isoDay = (d) =>
+  d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const today = computed(() => isoDay(new Date(epoch() * 1000)));
+
+// "2027-03-01" -> "Mon 1 Mar"
+function fmtDay(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(y, m - 1, d).getDay()];
+  return weekday + " " + d + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1];
+}
+
+function upcomingRow(t, i) {
+  // Orange on the day, red when late.
+  const due = (later) => () => (t.date < today() ? "#FF3B30" : t.date === today() ? "#FF9F0A" : later);
+  const dot = Circle({ size: 7 });
+  return HStack({ spacing: 7 }, [
+    ZStack({}, [
+      i === 0 ? dot.fill(due("#8e8e93")) : dot.fill("clear").stroke(due("#8e8e9399")).strokeWidth(1.2),
+    ]).frame({ width: 14, height: 14 }),
+    Text(fmtDay(t.date)).font(11).color(due("tertiary")).lineLimit(1)
+      .frame({ minWidth: 70, maxWidth: 70, alignment: "leading" }),
+    Text(t.title).font(12).color(due("secondary")).lineLimit(2).truncation("tail")
+      .frame({ maxWidth: "infinity", alignment: "leading" }),
+  ]).paddingHorizontal(8).paddingVertical(3).frame({ maxWidth: "infinity" });
+}
+
 // --- root ---------------------------------------------------------------------------
 sidebar(() =>
   VStack({ spacing: 2 }, [
@@ -552,6 +584,8 @@ sidebar(() =>
     ),
     Text(() => (agentEntries().length === 0 ? "No agents running" : ""))
       .font(11).color("tertiary").paddingHorizontal(10).paddingVertical(2),
+
+    ...(UPCOMING.length ? [Spacer({ minLength: 20 }), sectionHeader("Upcoming"), ...UPCOMING.map(upcomingRow)] : []),
   ]).paddingHorizontal(6).paddingVertical(4),
   { surface: "glass" }
 )

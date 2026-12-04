@@ -6,12 +6,13 @@ A custom [cmux](https://github.com/manaflow-ai/cmux) sidebar in the style of her
 
 - **Spaces**: your cmux workspaces, with a + button to add a new one (placed at the bottom, see the config snippet).
 - **Agents**: running agent sessions, one row per agent tab, grouped by what needs you (Needs input, Working, Done, Idle), with subagents shown as a tree under their parent.
+- **Upcoming**: your dated tasks, orange on the day and red when late. Hidden when there are none.
 
 ## Requirements
 
 - cmux nightly. Clicking an agent row to focus its tab needs manaflow-ai/cmux PR #44266, present in nightly `fe8307a` or later.
 - Claude Code (for the title-sync hook; the sidebar itself does not need the hook).
-- `python3` for the hook.
+- `python3` for the hook and the Upcoming tasks.
 
 ## Install
 
@@ -25,9 +26,11 @@ Either run:
 or copy by hand:
 
 ```sh
-mkdir -p ~/.config/cmux/sidebars ~/.claude/hooks
+mkdir -p ~/.config/cmux/sidebars ~/.claude/hooks ~/.claude/skills
 cp sidebars/herdr-style.js ~/.config/cmux/sidebars/
 cp hooks/vault-title-sync.py ~/.claude/hooks/
+cp -R skills/upcoming ~/.claude/skills/
+python3 ~/.claude/skills/upcoming/upcoming.py sync
 cmux sidebar validate herdr-style
 cmux sidebar reload herdr-style
 ```
@@ -47,9 +50,13 @@ Select the sidebar with `cmux sidebar open herdr-style`.
 - Right-click an agent: Rename, Pin/Unpin, Mark as Read/Unread, Move to New Space, Close.
 - An agent's Close asks inline before force-closing its tab. If the agent is its space's only tab, the item reads Close Space and closes the whole space, since cmux won't close a space's last tab on its own.
 - Renaming to an empty name restores the automatic name.
+- To change the Upcoming list, ask Claude Code in any session ("add renew library card on 1 March to upcoming"), or run `python3 ~/.claude/skills/upcoming/upcoming.py --help`.
+
+Upcoming tasks are stored in `~/.config/cmux/upcoming.json` and copied into the installed sidebar, because sidebars cannot read files. Don't copy the installed sidebar back into a public repo: it contains your tasks.
 
 ## Known limits
 
+- Upcoming only shows the list. It sends no notifications.
 - Subagent rows can vanish while the subagent is still running: [manaflow-ai/cmux#39292](https://github.com/manaflow-ai/cmux/issues/39292).
 - Agents running in a local tmux are not tracked: [manaflow-ai/cmux#52395](https://github.com/manaflow-ai/cmux/issues/52395).
 - No "delete conversation" action. Custom sidebars cannot touch files, and sidebar calls do not raise automation events. Vault trash request: [manaflow-ai/cmux#52204](https://github.com/manaflow-ai/cmux/issues/52204).
