@@ -83,7 +83,24 @@ function renderList(tasks, today, openIDs) {
   return tasks.map((t) => renderRow(t, today, openIDs.has(t.id))).join("");
 }
 
-async function openSession(muxy, task) {
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A new terminal tab attaches a moment after tabs.open returns, and panes.send
+// fails with "pane surface not ready" until it has.
+async function sendWhenReady(muxy, paneID, text, wait) {
+  for (let waited = 0; ; waited += 100) {
+    try {
+      await muxy.panes.send(paneID, text);
+      return true;
+    } catch (error) {
+      if (!String(error && error.message).includes("not ready")) throw error;
+      if (waited >= 5000) return false;
+      await wait(100);
+    }
+  }
+}
+
+async function openSession(muxy, task, wait = sleep) {
   const command = resumeCommand(task);
   if (!command) return false;
   const project = pickProject(await muxy.projects.list(), task.dir);
@@ -92,8 +109,7 @@ async function openSession(muxy, task) {
   const tab = (await muxy.tabs.list()).find((t) => t.id === tabID);
   const paneID = tab && tab.paneIDs && tab.paneIDs[0];
   if (!paneID) return false;
-  await muxy.panes.send(paneID, command + "\r");
-  return true;
+  return sendWhenReady(muxy, paneID, command + "\r", wait);
 }
 
 if (typeof module !== "undefined") {

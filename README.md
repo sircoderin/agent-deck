@@ -88,6 +88,6 @@ Install:
 
 1. In muxy, open **Settings → Extensions → Load Unpacked…**, pick the `muxy/upcoming` folder, and turn it on.
 2. When muxy asks whether the extension may run `python3 … upcoming.py list --json`, choose **Allow & Remember**. The first click on a task asks once more, to type into the new tab.
-3. For instant updates, install muxy's command line tool (**Install Command Line Tool…** in the muxy menu). After each change, `upcoming.py` tells a running muxy to refresh. Without the tool the count still catches up when you open the list, at midnight, or when muxy restarts.
+3. For instant updates, install muxy's command line tool (**Install Command Line Tool…** in the muxy menu). After each change, `upcoming.py` tells a running muxy to refresh. Without the tool, changes still show up when you open the list or when muxy restarts. The count also moves on by itself at midnight, as tasks become due.
 
 Limits: a click always opens a new tab, even if that session is already open, because muxy doesn't tell extensions which session runs where. The list is read from this Mac, so it doesn't work while a remote project is selected. It sends no reminders.

@@ -13,7 +13,7 @@
       "projects:write"
     ],
     "background": "background.js",
-    "events": ["tab.focused", "project.switched", "popover.opened"],
+    "events": ["tab.focused", "project.switched"],
     "statusBarItems": [
       { "id": "due", "icon": "calendar", "side": "right", "tooltip": "Upcoming", "command": "show" }
     ],

@@ -3,12 +3,14 @@
 async function startPopover(muxy, root) {
   let tasks = [];
   let failed = false;
+  let notice = "";
   const open = new Set();
 
   const render = () => {
-    root.innerHTML = failed && !tasks.length
+    const body = failed && !tasks.length
       ? `<div class="error">Couldn't read your Upcoming list. See this extension's Logs in Settings → Extensions.</div>`
       : renderList(tasks, localDay(new Date()), open);
+    root.innerHTML = (notice ? `<div class="error">${notice}</div>` : "") + body;
     const height = Math.min(Math.max(root.scrollHeight + 44, 80), 600);
     if (muxy.popover && muxy.popover.resize) muxy.popover.resize(340, height);
   };
@@ -42,12 +44,19 @@ async function startPopover(muxy, root) {
     }
     const row = event.target.closest("[data-open]");
     const task = row && tasks.find((t) => t.id === Number(row.dataset.open));
-    if (task && (await openSession(muxy, task))) await muxy.popover.close();
+    if (!task) return;
+    try {
+      if (await openSession(muxy, task)) {
+        await muxy.popover.close();
+        return;
+      }
+    } catch (error) {
+      console.error("upcoming: open failed", String(error));
+    }
+    notice = "Couldn't open that session. See this extension's Logs in Settings → Extensions.";
+    render();
   });
 
-  muxy.events.subscribe("popover.opened", (payload) => {
-    if (payload.popoverID === "list") load();
-  });
   await load();
 }
 

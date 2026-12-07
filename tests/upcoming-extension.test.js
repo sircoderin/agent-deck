@@ -150,6 +150,7 @@ function runBackground(stdouts) {
     exec: (options) => {
       execs.push(options);
       const next = stdouts.shift();
+      if (next instanceof Error) throw next;
       return typeof next === "object" ? next : { stdout: next, stderr: "", exitCode: 0 };
     },
     statusbar: { set: (item) => texts.push({ ...item }) },
@@ -245,13 +246,14 @@ test("manifest declares the status item, popover, commands, events, icon and per
     "tabs:read",
     "tabs:write",
   ]);
+  assert.deepEqual(m.events, ["tab.focused", "project.switched"]);
   const html = fs.readFileSync(path.join(dir, "popover.html"), "utf8");
   const logicAt = html.indexOf('src="logic.js"');
   const popoverAt = html.indexOf('src="popover.js"');
   assert.ok(logicAt > -1 && popoverAt > logicAt);
 });
 
-async function runPopover(stdout) {
+async function runPopover(stdout, { sendError } = {}) {
   const context = vm.createContext({ console: { error: () => {} }, JSON, Date, Math, Set, Number, String });
   const root = { innerHTML: "", scrollHeight: 100, listener: null, addEventListener: (_, fn) => (root.listener = fn) };
   const calls = [];
@@ -266,7 +268,12 @@ async function runPopover(stdout) {
     popover: { resize: (w, h) => calls.push(["resize", w, h]), close: async () => calls.push(["close"]) },
     projects: { list: async () => [{ id: "app", path: "/w/app", isActive: true }], switchTo: async () => {} },
     tabs: { open: async () => "t", list: async () => [{ id: "t", paneIDs: ["p"] }] },
-    panes: { send: async (pane, text) => calls.push(["send", pane, text]) },
+    panes: {
+      send: async (pane, text) => {
+        if (sendError) throw new Error(sendError);
+        calls.push(["send", pane, text]);
+      },
+    },
   };
   for (const file of ["logic.js", "popover.js"]) {
     vm.runInContext(fs.readFileSync(path.join(dir, file), "utf8"), context);
@@ -298,4 +305,63 @@ test("popup shows an error when the list can't be read", async () => {
   const page = await runPopover("not json");
   assert.ok(page.root.innerHTML.includes("Couldn't read your Upcoming list"));
   assert.ok(!page.calls.some((c) => c[0] === "emit"));
+});
+
+test("openSession waits for a new terminal that isn't ready yet", async () => {
+  const muxy = fakePageMuxy({ projects: [{ id: "app", path: "/w/app", isActive: true }] });
+  let attempts = 0;
+  muxy.panes.send = async (pane, text) => {
+    attempts += 1;
+    if (attempts < 3) throw new Error(`pane surface not ready ${pane} (waited 0.0s)`);
+    muxy.calls.push(["panes.send", pane, text]);
+  };
+  const waits = [];
+  const ok = await logic.openSession(muxy, { session: VALID, dir: "/w/app" }, async (ms) => waits.push(ms));
+  assert.equal(ok, true);
+  assert.equal(attempts, 3);
+  assert.deepEqual(waits, [100, 100]);
+});
+
+test("openSession gives up after about five seconds of a terminal that never gets ready", async () => {
+  const muxy = fakePageMuxy({ projects: [] });
+  muxy.panes.send = async () => {
+    throw new Error("pane surface not ready p (waited 0.0s)");
+  };
+  let waited = 0;
+  const ok = await logic.openSession(muxy, { session: VALID, dir: "/w" }, async (ms) => (waited += ms));
+  assert.equal(ok, false);
+  assert.ok(waited >= 4900 && waited <= 5100, String(waited));
+});
+
+test("openSession passes other errors on", async () => {
+  const muxy = fakePageMuxy({ projects: [] });
+  muxy.panes.send = async () => {
+    throw new Error("permission denied (panes:write)");
+  };
+  await assert.rejects(logic.openSession(muxy, { session: VALID, dir: "/w" }, async () => {}), /permission denied/);
+});
+
+test("popup says so when a session can't be opened, and stays open", async () => {
+  const list = JSON.stringify([{ id: 4, date: "2099-01-01", title: "Linked", session: VALID, dir: "/w/app" }]);
+  const page = await runPopover(list, { sendError: "permission denied (panes:write)" });
+  await page.click("[data-open]", 4);
+  assert.ok(page.root.innerHTML.includes("Couldn't open that session"));
+  assert.ok(page.root.innerHTML.includes("Linked"));
+  assert.ok(!page.calls.some((c) => c[0] === "close"));
+});
+
+test("background retries a startup read that found the server disconnected, once, on the next tab focus", () => {
+  const bg = runBackground([new Error("server is disconnected"), three]);
+  assert.deepEqual(bg.texts.at(-1), { id: "due", text: null });
+  bg.handlers["tab.focused"]({});
+  assert.deepEqual(bg.texts.at(-1), { id: "due", text: "1" });
+  bg.handlers["tab.focused"]({});
+  assert.equal(bg.execs.length, 2);
+});
+
+test("background does not retry a startup read that was denied", () => {
+  const bg = runBackground([new Error("permission denied (commands:exec)")]);
+  bg.handlers["tab.focused"]({});
+  bg.handlers["project.switched"]({});
+  assert.equal(bg.execs.length, 1);
 });

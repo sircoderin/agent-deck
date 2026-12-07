@@ -20,6 +20,10 @@ function msUntilMidnight(now) {
 
 function main() {
   let tasks = [];
+  // muxy may start this script before it has connected to its server. Then the
+  // first read fails with "server is disconnected"; retry it once, on the next
+  // tab focus. Never retry other failures: a denied read would ask again.
+  let retryOnFocus = false;
 
   const read = () => {
     try {
@@ -27,8 +31,10 @@ function main() {
       const value = result.exitCode === 0 ? JSON.parse(result.stdout) : null;
       if (Array.isArray(value)) tasks = value;
       else console.error("upcoming: read failed", result.exitCode, result.stderr);
+      return "done";
     } catch (error) {
       console.error("upcoming: read failed", String(error));
+      return String(error && error.message).includes("disconnected") ? "disconnected" : "failed";
     }
   };
 
@@ -54,10 +60,16 @@ function main() {
     } catch {}
     update();
   });
-  muxy.events.subscribe("tab.focused", update);
+  muxy.events.subscribe("tab.focused", () => {
+    if (retryOnFocus) {
+      retryOnFocus = false;
+      read();
+    }
+    update();
+  });
   muxy.events.subscribe("project.switched", update);
 
-  read();
+  retryOnFocus = read() === "disconnected";
   update();
   armMidnight();
 }
