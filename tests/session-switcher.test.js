@@ -80,3 +80,54 @@ test("missing project drops the project segment", () => {
 test("no agents gives no rows", () => {
   assert.deepEqual(buildRows([], panes, projects), []);
 });
+
+test("manifest declares the switch command and only the needed permissions", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const dir = path.join(__dirname, "../muxy/session-switcher");
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+  assert.equal(manifest.name, "session-switcher");
+  assert.equal(manifest.version, "0.1.0");
+  assert.deepEqual([...manifest.muxy.permissions].sort(), [
+    "agents:read",
+    "agents:write",
+    "commands:run-script",
+    "panes:read",
+    "projects:read",
+  ]);
+  assert.deepEqual(manifest.muxy.commands, [
+    {
+      id: "switch",
+      title: "Sessions: Switch",
+      action: { kind: "runScript", script: "switcher.js" },
+      defaultShortcut: "cmd+j",
+    },
+  ]);
+  assert.ok(fs.existsSync(path.join(dir, "switcher.js")));
+});
+
+test("inside muxy, opens the picker and focuses the chosen agent", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const source = fs.readFileSync(
+    path.join(__dirname, "../muxy/session-switcher/switcher.js"),
+    "utf8",
+  );
+  let opened = null;
+  const focused = [];
+  const muxy = {
+    agents: { list: () => [agent("b", "p2", "working")], focus: (id) => focused.push(id) },
+    panes: { list: () => panes },
+    projects: { list: () => projects },
+    modal: { open: (options) => { opened = options; return null; } },
+  };
+  vm.runInNewContext(source, { muxy });
+  assert.deepEqual(Array.from(opened.items, (r) => r.id), ["b"]);
+  assert.equal(opened.placeholder, "Search sessions…");
+  assert.equal(opened.emptyLabel, "No open agent sessions");
+  assert.equal(opened.noMatchLabel, "No session matches");
+  opened.onSelect(null);
+  opened.onSelect(opened.items[0]);
+  assert.deepEqual(focused, ["b"]);
+});

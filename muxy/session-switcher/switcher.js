@@ -64,7 +64,17 @@ function buildRows(agents, panes, projects) {
   return rows.map((r) => r.row);
 }
 
-function main() {}
+function main() {
+  muxy.modal.open({
+    items: buildRows(muxy.agents.list(), muxy.panes.list(), muxy.projects.list()),
+    placeholder: "Search sessions…",
+    emptyLabel: "No open agent sessions",
+    noMatchLabel: "No session matches",
+    onSelect: (item) => {
+      if (item) muxy.agents.focus(item.id);
+    },
+  });
+}
 
 if (typeof muxy === "undefined") {
   module.exports = { buildRows };

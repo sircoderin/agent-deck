@@ -1,0 +1,22 @@
+{
+  "name": "session-switcher",
+  "version": "0.1.0",
+  "muxy": {
+    "description": "Search open agent sessions and jump to one",
+    "permissions": [
+      "agents:read",
+      "agents:write",
+      "panes:read",
+      "projects:read",
+      "commands:run-script"
+    ],
+    "commands": [
+      {
+        "id": "switch",
+        "title": "Sessions: Switch",
+        "action": { "kind": "runScript", "script": "switcher.js" },
+        "defaultShortcut": "cmd+j"
+      }
+    ]
+  }
+}
