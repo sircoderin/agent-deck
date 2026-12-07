@@ -146,6 +146,7 @@ function runBackground(stdouts) {
   const handlers = {};
   const timers = [];
   const execs = [];
+  const stored = [];
   const muxy = {
     exec: (options) => {
       execs.push(options);
@@ -155,6 +156,7 @@ function runBackground(stdouts) {
     },
     topbar: { set: (item) => texts.push({ ...item }) },
     events: { subscribe: (name, handler) => (handlers[name] = handler) },
+    storage: { set: (key, value) => stored.push([key, JSON.parse(JSON.stringify(value))]) },
   };
   const date = (...a) => (a.length ? new Date(...a) : new Date(2026, 11, 7, 12, 0));
   const FakeDate = function (...a) { return date(...a); };
@@ -166,7 +168,7 @@ function runBackground(stdouts) {
     console: { error: () => {}, log: () => {} },
     setTimeout: (fn, ms) => timers.push({ fn, ms }),
   });
-  return { texts, handlers, timers, execs };
+  return { texts, handlers, timers, execs, stored };
 }
 
 const DUE = { id: "due", icon: "calendar.badge.exclamationmark" };
@@ -245,9 +247,12 @@ test("manifest declares the top-bar item, popover, commands, events, icon and pe
     "panes:write",
     "projects:read",
     "projects:write",
+    "storage:read",
+    "storage:write",
     "tabs:read",
     "tabs:write",
   ]);
+  assert.equal(m.popovers[0].height, 160);
   assert.deepEqual(m.events, ["tab.focused", "project.switched"]);
   const html = fs.readFileSync(path.join(dir, "popover.html"), "utf8");
   const logicAt = html.indexOf('src="logic.js"');
@@ -255,14 +260,20 @@ test("manifest declares the top-bar item, popover, commands, events, icon and pe
   assert.ok(logicAt > -1 && popoverAt > logicAt);
 });
 
-async function runPopover(stdout, { sendError } = {}) {
+async function runPopover(stdout, { sendError, cached, holdExec } = {}) {
   const context = vm.createContext({ console: { error: () => {} }, JSON, Date, Math, Set, Number, String });
   const root = { innerHTML: "", scrollHeight: 100, listener: null, addEventListener: (_, fn) => (root.listener = fn) };
   const calls = [];
   const subscriptions = {};
+  let releaseExec = null;
   context.document = { getElementById: () => root };
   context.muxy = {
-    exec: async () => ({ stdout, stderr: "", exitCode: 0 }),
+    exec: () => {
+      const result = { stdout, stderr: "", exitCode: 0 };
+      if (!holdExec) return Promise.resolve(result);
+      return new Promise((resolve) => (releaseExec = () => resolve(result)));
+    },
+    storage: { get: async (key) => (key === "tasks" ? cached : null) },
     events: {
       emit: async (name, payload) => calls.push(["emit", name, payload.json]),
       subscribe: (name, fn) => (subscriptions[name] = fn),
@@ -285,7 +296,7 @@ async function runPopover(stdout, { sendError } = {}) {
     const target = { closest: (s) => (s === selector ? { dataset: { [selector.slice(6, -1)]: String(value) } } : null) };
     await root.listener({ target });
   };
-  return { root, calls, click, subscriptions };
+  return { root, calls, click, subscriptions, release: async () => { releaseExec(); await new Promise((r) => setImmediate(r)); } };
 }
 
 test("popup renders the list, shares it with the background, and opens a session on click", async () => {
@@ -366,4 +377,31 @@ test("background does not retry a startup read that was denied", () => {
   bg.handlers["tab.focused"]({});
   bg.handlers["project.switched"]({});
   assert.equal(bg.execs.length, 1);
+});
+
+test("background keeps a copy of the list for the popup", () => {
+  const bg = runBackground([three, { stdout: "", stderr: "x", exitCode: 1 }]);
+  assert.deepEqual(bg.stored.at(-1), ["tasks", JSON.parse(three)]);
+  bg.handlers["command.refresh"]({});
+  assert.equal(bg.stored.length, 1);
+  bg.handlers["extension.tasks"]({ json: "[]" });
+  assert.deepEqual(bg.stored.at(-1), ["tasks", []]);
+});
+
+test("popup draws and sizes from the saved copy before the fresh read finishes", async () => {
+  const fresh = JSON.stringify([{ id: 1, date: "2099-01-01", title: "Fresh" }]);
+  const page = await runPopover(fresh, { cached: [{ id: 1, date: "2099-01-01", title: "Saved" }], holdExec: true });
+  assert.ok(page.root.innerHTML.includes("Saved"));
+  assert.ok(page.calls.some((c) => c[0] === "resize"));
+  await page.release();
+  assert.ok(page.root.innerHTML.includes("Fresh"));
+});
+
+test("popup does not redraw when the fresh read matches the saved copy", async () => {
+  const list = [{ id: 1, date: "2099-01-01", title: "Same" }];
+  const page = await runPopover(JSON.stringify(list), { cached: list, holdExec: true });
+  const resizes = () => page.calls.filter((c) => c[0] === "resize").length;
+  const before = resizes();
+  await page.release();
+  assert.equal(resizes(), before);
 });

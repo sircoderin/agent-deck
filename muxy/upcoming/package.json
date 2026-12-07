@@ -10,7 +10,9 @@
       "tabs:write",
       "panes:write",
       "projects:read",
-      "projects:write"
+      "projects:write",
+      "storage:read",
+      "storage:write"
     ],
     "background": "background.js",
     "events": [
@@ -30,7 +32,7 @@
         "id": "list",
         "entry": "popover.html",
         "width": 340,
-        "height": 360
+        "height": 160
       }
     ],
     "commands": [

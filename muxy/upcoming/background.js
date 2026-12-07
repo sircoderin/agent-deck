@@ -25,11 +25,20 @@ function main() {
   // tab focus. Never retry other failures: a denied read would ask again.
   let retryOnFocus = false;
 
+  const keep = (value) => {
+    tasks = value;
+    try {
+      muxy.storage.set("tasks", tasks);
+    } catch (error) {
+      console.error("upcoming: could not save a copy", String(error));
+    }
+  };
+
   const read = () => {
     try {
       const result = muxy.exec({ shell: READ_COMMAND });
       const value = result.exitCode === 0 ? JSON.parse(result.stdout) : null;
-      if (Array.isArray(value)) tasks = value;
+      if (Array.isArray(value)) keep(value);
       else console.error("upcoming: read failed", result.exitCode, result.stderr);
       return "done";
     } catch (error) {
@@ -56,7 +65,7 @@ function main() {
   muxy.events.subscribe("extension.tasks", (payload) => {
     try {
       const value = JSON.parse(payload.json);
-      if (Array.isArray(value)) tasks = value;
+      if (Array.isArray(value)) keep(value);
     } catch {}
     update();
   });

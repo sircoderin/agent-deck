@@ -4,9 +4,11 @@ async function startPopover(muxy, root) {
   let tasks = [];
   let failed = false;
   let notice = "";
+  let drawn = false;
   const open = new Set();
 
   const render = () => {
+    drawn = true;
     const body = failed && !tasks.length
       ? `<div class="error">Couldn't read your Upcoming list. See this extension's Logs in Settings → Extensions.</div>`
       : renderList(tasks, localDay(new Date()), open);
@@ -21,16 +23,32 @@ async function startPopover(muxy, root) {
       const parsed = result.exitCode === 0 ? parseTasks(result.stdout) : null;
       failed = !parsed;
       if (parsed) {
+        const changed = JSON.stringify(parsed) !== JSON.stringify(tasks);
         tasks = parsed;
         muxy.events.emit("extension.tasks", { json: JSON.stringify(tasks) });
-      } else {
-        console.error("upcoming: read failed", result.exitCode, result.stderr);
+        if (changed || !drawn) render();
+        return;
       }
+      console.error("upcoming: read failed", result.exitCode, result.stderr);
     } catch (error) {
       failed = true;
       console.error("upcoming: read failed", String(error));
     }
-    render();
+    if (!drawn || !tasks.length) render();
+  };
+
+  // Draw the copy the background keeps first, so the popup takes its final size
+  // at once instead of after upcoming.py has run.
+  const showSaved = async () => {
+    try {
+      const saved = await muxy.storage.get("tasks");
+      if (Array.isArray(saved)) {
+        tasks = saved;
+        render();
+      }
+    } catch (error) {
+      console.error("upcoming: no saved list", String(error));
+    }
   };
 
   root.addEventListener("click", async (event) => {
@@ -57,6 +75,7 @@ async function startPopover(muxy, root) {
     render();
   });
 
+  await showSaved();
   await load();
 }
 
