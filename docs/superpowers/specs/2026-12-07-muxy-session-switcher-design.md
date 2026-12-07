@@ -9,16 +9,20 @@ same sessions but has no search and needs the mouse.
 
 ## Goals
 
-- ⌘J opens a searchable list of every open agent session (Claude Code, Codex, …)
-  in every project.
+- ⌘J opens a searchable list of every open terminal session in every project,
+  agent sessions with a known status first.
 - Typing filters, arrows move, Enter jumps to that session's pane, Esc closes.
 - Sessions waiting for input are easy to spot.
 
 ## Non-goals
 
-- Plain shells, browser tabs, closed sessions (⌥⌘S covers closed ones).
+- Browser tabs, closed sessions (⌥⌘S covers closed ones).
 - Subagents, and the "Completed, not yet seen" state. The extension API reports
   only `working`, `waiting` and `idle`, so finished sessions show as Idle.
+- A status for every agent. `agents.list()` reports only the busiest agent per
+  worktree (working outranks waiting), so other sessions in that worktree show
+  without a status, and a waiting one can hide behind a working one. Worth
+  asking upstream for a per-session list.
 - Upcoming. That is a separate extension, designed later.
 - Publishing to the marketplace.
 
@@ -41,17 +45,21 @@ same sessions but has no search and needs the mouse.
   (free in muxy; rebindable in Settings → Keyboard).
 - Permissions: `agents:read`, `agents:write`, `panes:read`, `projects:read`,
   `commands:run-script`. No shell commands, so no permission prompts.
-- The script joins `agents.list()` (pane, project, provider, status) with
-  `panes.list()` (pane title = the chat name muxy shows) and `projects.list()`
-  (project name), then opens the picker.
+- The script lists every pane from `panes.list()` (pane title = the chat name
+  muxy shows), adds provider and status from `agents.list()` where muxy reports
+  that pane, adds the project name from `projects.list()`, then opens the picker.
+  An agent whose pane is missing from `panes.list()` still gets a row.
 - Each row:
-  - title: the pane title; if empty, the agent name and folder name.
-  - subtitle: `Waiting · <project> · Claude Code` (status, project, agent).
-    The pane you are in adds `· current`.
-- Order: waiting, then working, then idle; inside each, by project name, then
-  title. Muxy may reorder while you type.
-- Picking a row calls `agents.focus(paneID)`. Esc does nothing.
-- Empty list: "No open agent sessions". No match: "No session matches".
+  - title: the pane title, minus a leading status glyph (`✳ `, spinner); if
+    empty, the agent name and folder name (no agent: just the folder name).
+  - subtitle: `Waiting · <project> · Claude Code` (status, project, agent);
+    for a pane with no reported agent, just `<project>`. The pane you are in
+    adds `· current`.
+- Order: waiting, then working, then idle, then panes with no reported agent;
+  inside each, by project name, then title. Muxy may reorder while you type.
+- Picking a row calls `agents.focus(paneID)`, which muxy accepts for any pane
+  (no `panes:write` needed). Esc does nothing.
+- Empty list: "No open sessions". No match: "No session matches".
 - The step that builds the rows is a plain function, unit-tested with Node
   against sample `agents`/`panes`/`projects` data.
 - Install: Settings → Extensions → Load Unpacked… → this folder, then enable it.

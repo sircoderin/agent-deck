@@ -4,12 +4,13 @@ const AGENT_NAMES = {
   codex: "Codex",
   cursor: "Cursor",
   droid: "Droid",
-  "github-copilot": "Copilot",
+  copilot: "Copilot",
   grok: "Grok",
   hermes: "Hermes",
   kiro: "Kiro",
   omp: "Oh My Pi",
   opencode: "OpenCode",
+  other: "Agent",
   pi: "Pi",
   xal: "Xal",
 };
@@ -28,31 +29,33 @@ function compareText(a, b) {
   return a.localeCompare(b, undefined, { sensitivity: "base" });
 }
 
+function cleanTitle(title) {
+  return (title || "").trim().replace(/^[^\p{L}\p{N}\s]+\s+/u, "").trim();
+}
+
 function buildRows(agents, panes, projects) {
-  const paneByID = new Map(panes.map((p) => [p.id, p]));
   const projectByID = new Map(projects.map((p) => [p.id, p]));
-  const seen = new Set();
-  const rows = [];
-
+  const paneIDs = new Set(panes.map((p) => p.id));
+  const agentByPane = new Map();
   for (const a of agents) {
-    if (seen.has(a.paneID)) continue;
-    seen.add(a.paneID);
+    if (!agentByPane.has(a.paneID)) agentByPane.set(a.paneID, a);
+  }
 
-    const pane = paneByID.get(a.paneID);
-    const projectName = projectByID.get(a.projectID)?.name || "";
-    const agentName = AGENT_NAMES[a.providerID] || a.providerID;
-    const fallbackPlace = pane ? folderName(pane.workingDirectory) : projectName;
-    const title =
-      (pane?.title || "").trim() || [agentName, fallbackPlace].filter(Boolean).join(" · ");
-    const subtitle = [capitalize(a.status), projectName, agentName, pane?.isFocused && "current"]
+  function makeRow(id, pane, a) {
+    const projectName = projectByID.get(a?.projectID ?? pane?.projectID)?.name || "";
+    const agentName = a ? AGENT_NAMES[a.providerID] || a.providerID : "";
+    const place = pane ? folderName(pane.workingDirectory) : projectName;
+    const title = cleanTitle(pane?.title) || [agentName, place].filter(Boolean).join(" · ");
+    const subtitle = [a && capitalize(a.status), projectName, agentName, pane?.isFocused && "current"]
       .filter(Boolean)
       .join(" · ");
+    const rank = a ? (STATUS_RANK[a.status] ?? 3) : 4;
+    return { row: { id, title, subtitle }, rank, projectName };
+  }
 
-    rows.push({
-      row: { id: a.paneID, title, subtitle },
-      rank: STATUS_RANK[a.status] ?? 3,
-      projectName,
-    });
+  const rows = panes.map((pane) => makeRow(pane.id, pane, agentByPane.get(pane.id)));
+  for (const [paneID, a] of agentByPane) {
+    if (!paneIDs.has(paneID)) rows.push(makeRow(paneID, null, a));
   }
 
   rows.sort(
@@ -68,7 +71,7 @@ function main() {
   muxy.modal.open({
     items: buildRows(muxy.agents.list(), muxy.panes.list(), muxy.projects.list()),
     placeholder: "Search sessions…",
-    emptyLabel: "No open agent sessions",
+    emptyLabel: "No open sessions",
     noMatchLabel: "No session matches",
     onSelect: (item) => {
       if (item) muxy.agents.focus(item.id);

@@ -66,11 +66,11 @@ Upcoming tasks are stored in `~/.config/cmux/upcoming.json` and copied into the 
 
 ## Muxy session switcher
 
-`muxy/session-switcher` is a small [muxy](https://github.com/muxy-app/muxy) extension. Press ⌘J to get a searchable list of every open agent session (Claude Code, Codex, …) across your muxy projects. Sessions waiting for you come first, then working, then idle. Type to filter, move with the arrows, press Enter to jump to that session, Esc to close.
+`muxy/session-switcher` is a small [muxy](https://github.com/muxy-app/muxy) extension. Press ⌘J to get a searchable list of every open terminal session across your muxy projects. Agent sessions with a status come first (waiting, then working, then idle), then the rest. Type to filter, move with the arrows, press Enter to jump to that session, Esc to close.
 
 Install: in muxy, open **Settings → Extensions → Load Unpacked…**, pick the `muxy/session-switcher` folder, and turn it on. After editing its files, choose **Reload** there. To use another shortcut, rebind **Sessions: Switch** in **Settings → Keyboard**.
 
-Limits: finished sessions show as Idle, because muxy doesn't give extensions its "completed" state, and subagents aren't listed.
+Limits: muxy tells extensions the status of only one agent per project (the busiest; working outranks waiting), so other sessions in that project are listed without a status, and a waiting one can sit behind a working one. Finished sessions show as Idle, because muxy doesn't give extensions its "completed" state. Subagents aren't listed.
 
 ## License
 
