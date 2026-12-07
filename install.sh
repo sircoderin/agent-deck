@@ -24,9 +24,6 @@ install_file "$HERE/hooks/vault-title-sync.py" "$HOME/.claude/hooks"
 install_file "$HERE/skills/upcoming/SKILL.md" "$HOME/.claude/skills/upcoming"
 install_file "$HERE/skills/upcoming/upcoming.py" "$HOME/.claude/skills/upcoming"
 
-# The fresh sidebar copy has no tasks in it; put them back.
-run python3 "$HOME/.claude/skills/upcoming/upcoming.py" sync
-
 if command -v cmux >/dev/null 2>&1; then
   run cmux sidebar validate herdr-style
   run cmux sidebar reload herdr-style

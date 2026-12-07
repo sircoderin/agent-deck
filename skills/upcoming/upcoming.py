@@ -1,26 +1,30 @@
 #!/usr/bin/env python3
-"""Dated tasks for the Upcoming section of the herdr-style cmux sidebar.
+"""Dated tasks for the Upcoming list.
 
-Tasks live in ~/.config/cmux/upcoming.json. Sidebars can't read files, so every
-change also rewrites the marked data line in the installed sidebar.
+Tasks live in ~/.config/agent-deck/upcoming.json. Apps read them with `list --json`.
+After each change, a running muxy is told to refresh its Upcoming extension.
 """
 import argparse
 import calendar
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
 
-CMUX = Path.home() / ".config" / "cmux"
-DATA = CMUX / "upcoming.json"
-SIDEBAR = CMUX / "sidebars" / "herdr-style.js"
-SESSIONS = Path.home() / ".claude" / "projects"
-DATA_LINE = re.compile(r"^const UPCOMING = .*; // upcoming:data$", re.M)
+HOME = Path.home()
+DATA = HOME / ".config" / "agent-deck" / "upcoming.json"
+OLD_DATA = HOME / ".config" / "cmux" / "upcoming.json"
+SESSIONS = HOME / ".claude" / "projects"
 
 
 def load():
+    if not DATA.exists() and OLD_DATA.exists():
+        DATA.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(OLD_DATA, DATA)
     if not DATA.exists():
         return []
     try:
@@ -29,26 +33,35 @@ def load():
         sys.exit(f"{DATA} is not valid JSON, nothing changed: {e}")
 
 
-def write(path, text):
-    # The temp file stays out of sidebars/, where cmux treats files as sidebars.
-    tmp = CMUX / f".{path.name}.tmp"
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, path)
-
-
 def save(tasks):
     tasks.sort(key=lambda t: t["date"])
-    if SIDEBAR.is_symlink():
-        sys.exit(f"{SIDEBAR} is a symlink, nothing changed: tasks could end up in the public repo.")
-    if not SIDEBAR.exists():
-        sys.exit(f"{SIDEBAR} is missing, nothing changed: run install.sh first.")
-    # json.dumps escapes everything outside ASCII, so the result is one safe line of JS.
-    line = f"const UPCOMING = {json.dumps(tasks)}; // upcoming:data"
-    js, found = DATA_LINE.subn(lambda _: line, SIDEBAR.read_text(encoding="utf-8"), count=1)
-    if not found:
-        sys.exit(f"{SIDEBAR} has no Upcoming section, nothing changed: run install.sh first.")
-    write(DATA, json.dumps(tasks, indent=2, ensure_ascii=False) + "\n")
-    write(SIDEBAR, js)  # cmux reloads it by itself
+    DATA.parent.mkdir(parents=True, exist_ok=True)
+    tmp = DATA.with_name(f".{DATA.name}.tmp")
+    tmp.write_text(json.dumps(tasks, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, DATA)
+    notify_muxy()
+
+
+def muxy_running():
+    forced = os.environ.get("UPCOMING_MUXY_RUNNING")
+    if forced is not None:
+        return forced == "1"
+    try:
+        out = subprocess.run(["ps", "-axo", "comm="], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return any(os.path.basename(line.strip()) == "muxy-app" for line in out.splitlines())
+
+
+def notify_muxy():
+    """Ask a running muxy to refresh its Upcoming extension. The CLI starts muxy when it isn't running, so check first."""
+    if not muxy_running():
+        return
+    muxy = os.environ.get("UPCOMING_MUXY") or shutil.which("muxy") or str(HOME / ".local" / "bin" / "muxy")
+    try:
+        subprocess.run([muxy, "extension", "run", "upcoming", "refresh"], capture_output=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
 
 
 def session_link(session):
@@ -73,7 +86,10 @@ def next_month(task):
             return d.isoformat()
 
 
-def show(tasks):
+def show(tasks, as_json=False):
+    if as_json:
+        print(json.dumps(tasks))
+        return
     for t in tasks:
         print(f"{t['id']}  {t['date']}  {t['title']}{'  (monthly)' if 'day' in t else ''}")
         if "description" in t:
@@ -83,10 +99,9 @@ def show(tasks):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Dated tasks in the cmux sidebar.")
+    parser = argparse.ArgumentParser(description="Dated tasks in your Upcoming list.")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("list")
-    sub.add_parser("sync", help="copy the tasks into the installed sidebar again")
+    sub.add_parser("list").add_argument("--json", action="store_true", help="print the tasks as JSON")
     add = sub.add_parser("add")
     add.add_argument("date", type=date.fromisoformat, help="YYYY-MM-DD")
     add.add_argument("title")
@@ -98,7 +113,7 @@ def main():
     edit.add_argument("--date", type=date.fromisoformat, help="YYYY-MM-DD")
     edit.add_argument("--title")
     for p in (add, edit):
-        p.add_argument("--description", help="details, hidden until opened in the sidebar")
+        p.add_argument("--description", help="details, hidden until the task is opened")
     args = parser.parse_args()
 
     tasks = load()
@@ -138,7 +153,7 @@ def main():
             tasks.remove(task)
     if args.cmd != "list":
         save(tasks)
-    show(tasks)
+    show(tasks, as_json=args.cmd == "list" and args.json)
 
 
 if __name__ == "__main__":
