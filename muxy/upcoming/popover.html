@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        margin: 0;
+        padding: 10px 8px;
+        font: 12px -apple-system, BlinkMacSystemFont, sans-serif;
+        background: var(--muxy-background);
+        color: var(--muxy-foreground);
+      }
+      h1 { font-size: 11px; font-weight: 600; margin: 0 8px 6px; color: var(--muxy-foreground-muted); }
+      .row { border-radius: 8px; padding: 4px 8px; }
+      .row.linked { cursor: pointer; }
+      .row.linked:hover { background: var(--muxy-hover); }
+      .line { display: flex; align-items: center; gap: 7px; }
+      .dot {
+        flex: none; width: 7px; height: 7px; border-radius: 50%;
+        border: 1.2px solid var(--muxy-foreground-muted); box-sizing: border-box;
+      }
+      .day { flex: none; width: 70px; font-size: 11px; color: var(--muxy-foreground-muted); }
+      .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .chevron {
+        flex: none; border: 0; background: none; color: var(--muxy-foreground-muted);
+        font-size: 13px; line-height: 1; padding: 2px 5px; border-radius: 6px; cursor: pointer;
+      }
+      .chevron:hover { background: var(--muxy-hover); }
+      .chevron.open { transform: rotate(90deg); }
+      .description { padding: 3px 0 2px 84px; font-size: 11px; color: var(--muxy-foreground-muted); white-space: pre-wrap; }
+      .empty, .error { padding: 6px 8px; color: var(--muxy-foreground-muted); }
+    </style>
+  </head>
+  <body>
+    <h1>Upcoming</h1>
+    <div id="root"></div>
+    <script src="logic.js"></script>
+    <script src="popover.js"></script>
+  </body>
+</html>

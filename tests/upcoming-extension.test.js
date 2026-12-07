@@ -217,3 +217,85 @@ test("the read command is identical in logic.js and background.js", () => {
   assert.ok(source.includes(JSON.stringify(logic.READ_COMMAND)) || source.includes("`" + logic.READ_COMMAND + "`") || source.includes(`'${logic.READ_COMMAND}'`));
   assert.equal(logic.READ_COMMAND, 'python3 "$HOME/.claude/skills/upcoming/upcoming.py" list --json');
 });
+
+test("manifest declares the status item, popover, commands, events, icon and permissions", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+  const m = manifest.muxy;
+  assert.equal(manifest.name, "upcoming");
+  assert.equal(manifest.version, "0.1.0");
+  assert.equal(m.background, "background.js");
+  assert.deepEqual(m.statusBarItems, [
+    { id: "due", icon: "calendar", side: "right", tooltip: "Upcoming", command: "show" },
+  ]);
+  assert.equal(m.popovers[0].id, "list");
+  assert.equal(m.popovers[0].entry, "popover.html");
+  assert.deepEqual(m.commands, [
+    { id: "show", title: "Upcoming: Show", action: { kind: "openPopover", popover: "list" } },
+    { id: "refresh", title: "Upcoming: Refresh" },
+  ]);
+  assert.ok(m.events.includes("tab.focused") && m.events.includes("project.switched"));
+  assert.equal(m.marketplace.icon, "assets/icon.svg");
+  assert.match(fs.readFileSync(path.join(dir, "assets/icon.svg"), "utf8"), /^<svg[^>]*viewBox="0 0 256 256"/);
+  assert.deepEqual([...m.permissions].sort(), [
+    "commands:exec",
+    "panels:write",
+    "panes:write",
+    "projects:read",
+    "projects:write",
+    "tabs:read",
+    "tabs:write",
+  ]);
+  const html = fs.readFileSync(path.join(dir, "popover.html"), "utf8");
+  const logicAt = html.indexOf('src="logic.js"');
+  const popoverAt = html.indexOf('src="popover.js"');
+  assert.ok(logicAt > -1 && popoverAt > logicAt);
+});
+
+async function runPopover(stdout) {
+  const context = vm.createContext({ console: { error: () => {} }, JSON, Date, Math, Set, Number, String });
+  const root = { innerHTML: "", scrollHeight: 100, listener: null, addEventListener: (_, fn) => (root.listener = fn) };
+  const calls = [];
+  const subscriptions = {};
+  context.document = { getElementById: () => root };
+  context.muxy = {
+    exec: async () => ({ stdout, stderr: "", exitCode: 0 }),
+    events: {
+      emit: async (name, payload) => calls.push(["emit", name, payload.json]),
+      subscribe: (name, fn) => (subscriptions[name] = fn),
+    },
+    popover: { resize: (w, h) => calls.push(["resize", w, h]), close: async () => calls.push(["close"]) },
+    projects: { list: async () => [{ id: "app", path: "/w/app", isActive: true }], switchTo: async () => {} },
+    tabs: { open: async () => "t", list: async () => [{ id: "t", paneIDs: ["p"] }] },
+    panes: { send: async (pane, text) => calls.push(["send", pane, text]) },
+  };
+  for (const file of ["logic.js", "popover.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(dir, file), "utf8"), context);
+  }
+  await new Promise((resolve) => setImmediate(resolve));
+  const click = async (selector, value) => {
+    const target = { closest: (s) => (s === selector ? { dataset: { [selector.slice(6, -1)]: String(value) } } : null) };
+    await root.listener({ target });
+  };
+  return { root, calls, click, subscriptions };
+}
+
+test("popup renders the list, shares it with the background, and opens a session on click", async () => {
+  const list = JSON.stringify([
+    { id: 4, date: "2099-01-01", title: "Linked", session: VALID, dir: "/w/app", description: "More" },
+  ]);
+  const page = await runPopover(list);
+  assert.ok(page.root.innerHTML.includes("Linked"));
+  assert.ok(page.calls.some((c) => c[0] === "emit" && c[1] === "extension.tasks" && c[2] === list));
+  assert.ok(page.calls.some((c) => c[0] === "resize" && c[1] === 340));
+  await page.click("[data-toggle]", 4);
+  assert.ok(page.root.innerHTML.includes("More"));
+  await page.click("[data-open]", 4);
+  assert.ok(page.calls.some((c) => c[0] === "send" && c[1] === "p" && c[2] === `cd '/w/app' && claude --resume ${VALID}\r`));
+  assert.equal(page.calls.at(-1)[0], "close");
+});
+
+test("popup shows an error when the list can't be read", async () => {
+  const page = await runPopover("not json");
+  assert.ok(page.root.innerHTML.includes("Couldn't read your Upcoming list"));
+  assert.ok(!page.calls.some((c) => c[0] === "emit"));
+});

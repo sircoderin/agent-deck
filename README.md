@@ -79,3 +79,15 @@ Limits: muxy tells extensions the status of only one agent per project (the busi
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+## Muxy Upcoming
+
+`muxy/upcoming` shows your [Upcoming](#upcoming) list in muxy. A calendar icon in the status bar shows how many tasks are due today or late, with no number when there are none. Click it for the whole list: red when late, orange on the day, and an arrow to show a task's description. Clicking a task that came from a Claude session opens a new terminal tab and resumes that session there.
+
+Install:
+
+1. In muxy, open **Settings → Extensions → Load Unpacked…**, pick the `muxy/upcoming` folder, and turn it on.
+2. When muxy asks whether the extension may run `python3 … upcoming.py list --json`, choose **Allow & Remember**. The first click on a task asks once more, to type into the new tab.
+3. For instant updates, install muxy's command line tool (**Install Command Line Tool…** in the muxy menu). After each change, `upcoming.py` tells a running muxy to refresh. Without the tool the count still catches up when you open the list, at midnight, or when muxy restarts.
+
+Limits: a click always opens a new tab, even if that session is already open, because muxy doesn't tell extensions which session runs where. The list is read from this Mac, so it doesn't work while a remote project is selected. It sends no reminders.

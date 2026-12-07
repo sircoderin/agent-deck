@@ -1,0 +1,27 @@
+{
+  "name": "upcoming",
+  "version": "0.1.0",
+  "muxy": {
+    "description": "Your dated tasks: a due count in the status bar, the list one click away",
+    "permissions": [
+      "commands:exec",
+      "panels:write",
+      "tabs:read",
+      "tabs:write",
+      "panes:write",
+      "projects:read",
+      "projects:write"
+    ],
+    "background": "background.js",
+    "events": ["tab.focused", "project.switched", "popover.opened"],
+    "statusBarItems": [
+      { "id": "due", "icon": "calendar", "side": "right", "tooltip": "Upcoming", "command": "show" }
+    ],
+    "popovers": [{ "id": "list", "entry": "popover.html", "width": 340, "height": 360 }],
+    "commands": [
+      { "id": "show", "title": "Upcoming: Show", "action": { "kind": "openPopover", "popover": "list" } },
+      { "id": "refresh", "title": "Upcoming: Refresh" }
+    ],
+    "marketplace": { "icon": "assets/icon.svg" }
+  }
+}
