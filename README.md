@@ -1,6 +1,11 @@
-# cmux-herdr-sidebar
+# agent-deck
 
-A custom [cmux](https://github.com/manaflow-ai/cmux) sidebar in the style of herdr, plus a Claude Code hook that makes cmux Vault show chat names. The sidebar is a single file (`sidebars/herdr-style.js`) with right-click menus, inline rename and subagent tree rows.
+Add-ons for working with coding agents in [cmux](https://github.com/manaflow-ai/cmux) and [muxy](https://github.com/muxy-app/muxy):
+
+- a cmux sidebar in the style of herdr, a single file (`sidebars/herdr-style.js`) with right-click menus, inline rename and subagent tree rows
+- a Claude Code hook that makes cmux Vault show chat names
+- Upcoming, a list of dated tasks that Claude Code manages for you
+- a muxy session switcher: press ⌘J to search your open sessions and jump to one ([below](#muxy-session-switcher))
 
 ## Sidebar sections
 
