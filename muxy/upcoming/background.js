@@ -1,0 +1,69 @@
+// Keeps the status-bar count of due tasks. Background scripts can't load other
+// files, so the read command and the date helper repeat logic.js (a test checks
+// the command matches: muxy remembers the permission per exact command).
+
+const READ_COMMAND = 'python3 "$HOME/.claude/skills/upcoming/upcoming.py" list --json';
+
+function localDay(date) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function dueCount(tasks, today) {
+  return tasks.filter((t) => t.date <= today).length;
+}
+
+function msUntilMidnight(now) {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return next - now;
+}
+
+function main() {
+  let tasks = [];
+
+  const read = () => {
+    try {
+      const result = muxy.exec({ shell: READ_COMMAND });
+      const value = result.exitCode === 0 ? JSON.parse(result.stdout) : null;
+      if (Array.isArray(value)) tasks = value;
+      else console.error("upcoming: read failed", result.exitCode, result.stderr);
+    } catch (error) {
+      console.error("upcoming: read failed", String(error));
+    }
+  };
+
+  const update = () => {
+    const n = dueCount(tasks, localDay(new Date()));
+    muxy.statusbar.set({ id: "due", text: n ? String(n) : null });
+  };
+
+  const armMidnight = () =>
+    setTimeout(() => {
+      update();
+      armMidnight();
+    }, msUntilMidnight(new Date()));
+
+  muxy.events.subscribe("command.refresh", () => {
+    read();
+    update();
+  });
+  muxy.events.subscribe("extension.tasks", (payload) => {
+    try {
+      const value = JSON.parse(payload.json);
+      if (Array.isArray(value)) tasks = value;
+    } catch {}
+    update();
+  });
+  muxy.events.subscribe("tab.focused", update);
+  muxy.events.subscribe("project.switched", update);
+
+  read();
+  update();
+  armMidnight();
+}
+
+if (typeof muxy === "undefined") {
+  module.exports = { dueCount, msUntilMidnight };
+} else {
+  main();
+}
