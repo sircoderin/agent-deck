@@ -2,7 +2,6 @@
 //   Spaces  - one row per workspace: colored letter badge, name, git branch.
 //   Agents  - every coding-agent session, grouped by what needs you:
 //             Needs input -> Working -> Done (unseen) -> Idle.
-//   Upcoming - dated tasks (hidden when there are none).
 // Rows are tappable (select workspace / focus the agent's terminal) and the
 // workspace list is drag-reorderable. Neutral gray washes (#7f7f7f..) are used
 // for highlights so it reads the same on light and dark themes.
@@ -524,69 +523,6 @@ function groupHeader(e) {
   ]).paddingHorizontal(10).paddingTop(8).paddingBottom(1);
 }
 
-// --- upcoming ------------------------------------------------------------------------
-// Sidebars can't read files, so skills/upcoming/upcoming.py rewrites the next line in the
-// INSTALLED copy, sorted by date. It stays empty in the repo: the tasks are private.
-const UPCOMING = []; // upcoming:data
-
-const isoDay = (d) =>
-  d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-const today = computed(() => isoDay(new Date(epoch() * 1000)));
-
-// "2027-03-01" -> "Mon 1 Mar"
-function fmtDay(iso) {
-  const [y, m, d] = iso.split("-").map(Number);
-  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(y, m - 1, d).getDay()];
-  return weekday + " " + d + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1];
-}
-
-// A task can carry the Claude session it came from. Go to that session's tab if it is
-// open, else resume it in a new tab.
-function openTaskSession(t) {
-  for (const w of data.workspaces() ?? [])
-    for (const a of w.agents ?? [])
-      if (a.status !== "ended" && a.surfaceId && a.id === t.session)
-        return focusAgent({ surfaceId: a.surfaceId, wsId: w.id });
-  cmux("surface.create", {
-    workspace_id: data.selectedId(),
-    working_directory: t.dir,
-    initial_input: "claude --resume " + t.session + "\r",
-    focus: true,
-  });
-}
-
-const [openTask, setOpenTask] = signal(null); // id of the task showing its description
-
-function upcomingRow(t) {
-  // Orange on the day, red when late.
-  const due = (later) => () => (t.date < today() ? "#FF3B30" : t.date === today() ? "#FF9F0A" : later);
-  const main = HStack({ spacing: 7 }, [
-    ZStack({}, [Circle({ size: 7 }).fill("clear").stroke(due("#8e8e9399")).strokeWidth(1.2)])
-      .frame({ width: 14, height: 14 }),
-    Text(fmtDay(t.date)).font(11).color(due("tertiary")).lineLimit(1)
-      .frame({ minWidth: 70, maxWidth: 70, alignment: "leading" }),
-    Text(t.title).font(12).color(due("secondary")).lineLimit(3).truncation("tail")
-      .frame({ maxWidth: "infinity", alignment: "leading" }),
-  ]).frame({ maxWidth: "infinity" });
-  if (t.session) main.cursor("pointer").onTap(() => openTaskSession(t));
-  const isOpen = () => openTask() === t.id;
-  const row = VStack({ alignment: "leading", spacing: 2 }, [
-    HStack({ spacing: 4 }, [
-      main,
-      ...(t.description
-        ? [Image("chevron.right").font(9).weight("semibold").color("tertiary")
-            .rotation(() => (isOpen() ? 90 : 0))
-            .padding(4).cornerRadius(6).hoverBackground("#7f7f7f33").cursor("pointer")
-            .onTap(() => setOpenTask(isOpen() ? null : t.id))]
-        : []),
-    ]),
-    ForEach({ items: () => (isOpen() ? [t] : []), key: (x) => String(x.id) }, () =>
-      Text(t.description).font(11).color("tertiary").paddingLeading(21)
-        .frame({ maxWidth: "infinity", alignment: "leading" })),
-  ]).paddingHorizontal(8).paddingVertical(3).cornerRadius(8).frame({ maxWidth: "infinity" });
-  return t.session || t.description ? row.hoverBackground(HOVER_WASH) : row;
-}
-
 // --- root ---------------------------------------------------------------------------
 sidebar(() =>
   VStack({ spacing: 2 }, [
@@ -616,8 +552,6 @@ sidebar(() =>
     ),
     Text(() => (agentEntries().length === 0 ? "No agents running" : ""))
       .font(11).color("tertiary").paddingHorizontal(10).paddingVertical(2),
-
-    ...(UPCOMING.length ? [Spacer({ minLength: 20 }), sectionHeader("Upcoming"), ...UPCOMING.map(upcomingRow)] : []),
   ]).paddingHorizontal(6).paddingVertical(4),
   { surface: "glass" }
 )
