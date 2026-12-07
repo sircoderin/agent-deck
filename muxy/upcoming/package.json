@@ -2,7 +2,7 @@
   "name": "upcoming",
   "version": "0.1.0",
   "muxy": {
-    "description": "Your dated tasks: a due count in the status bar, the list one click away",
+    "description": "Your dated tasks: a calendar in the top bar that flags due ones, the list one click away",
     "permissions": [
       "commands:exec",
       "panels:write",
@@ -13,15 +13,42 @@
       "projects:write"
     ],
     "background": "background.js",
-    "events": ["tab.focused", "project.switched"],
-    "statusBarItems": [
-      { "id": "due", "icon": "calendar", "side": "right", "tooltip": "Upcoming", "command": "show" }
+    "events": [
+      "tab.focused",
+      "project.switched"
     ],
-    "popovers": [{ "id": "list", "entry": "popover.html", "width": 340, "height": 360 }],
+    "topbarItems": [
+      {
+        "id": "due",
+        "icon": "calendar",
+        "tooltip": "Upcoming",
+        "command": "show"
+      }
+    ],
+    "popovers": [
+      {
+        "id": "list",
+        "entry": "popover.html",
+        "width": 340,
+        "height": 360
+      }
+    ],
     "commands": [
-      { "id": "show", "title": "Upcoming: Show", "action": { "kind": "openPopover", "popover": "list" } },
-      { "id": "refresh", "title": "Upcoming: Refresh" }
+      {
+        "id": "show",
+        "title": "Upcoming: Show",
+        "action": {
+          "kind": "openPopover",
+          "popover": "list"
+        }
+      },
+      {
+        "id": "refresh",
+        "title": "Upcoming: Refresh"
+      }
     ],
-    "marketplace": { "icon": "assets/icon.svg" }
+    "marketplace": {
+      "icon": "assets/icon.svg"
+    }
   }
 }

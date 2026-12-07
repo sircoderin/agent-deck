@@ -1,4 +1,4 @@
-// Keeps the status-bar count of due tasks. Background scripts can't load other
+// Badges the top-bar calendar icon while a task is due today or late. Background scripts can't load other
 // files, so the read command and the date helper repeat logic.js (a test checks
 // the command matches: muxy remembers the permission per exact command).
 
@@ -39,8 +39,8 @@ function main() {
   };
 
   const update = () => {
-    const n = dueCount(tasks, localDay(new Date()));
-    muxy.statusbar.set({ id: "due", text: n ? String(n) : null });
+    const due = dueCount(tasks, localDay(new Date())) > 0;
+    muxy.topbar.set({ id: "due", icon: due ? "calendar.badge.exclamationmark" : "calendar" });
   };
 
   const armMidnight = () =>

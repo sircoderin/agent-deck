@@ -153,7 +153,7 @@ function runBackground(stdouts) {
       if (next instanceof Error) throw next;
       return typeof next === "object" ? next : { stdout: next, stderr: "", exitCode: 0 };
     },
-    statusbar: { set: (item) => texts.push({ ...item }) },
+    topbar: { set: (item) => texts.push({ ...item }) },
     events: { subscribe: (name, handler) => (handlers[name] = handler) },
   };
   const date = (...a) => (a.length ? new Date(...a) : new Date(2026, 11, 7, 12, 0));
@@ -169,24 +169,27 @@ function runBackground(stdouts) {
   return { texts, handlers, timers, execs };
 }
 
+const DUE = { id: "due", icon: "calendar.badge.exclamationmark" };
+const CLEAR = { id: "due", icon: "calendar" };
+
 const three = JSON.stringify([
   { id: 1, date: "2026-12-01", title: "Late" },
   { id: 2, date: "2026-12-09", title: "Soon" },
   { id: 3, date: "2026-12-20", title: "Later" },
 ]);
 
-test("background shows the due count on start and arms one midnight timer", () => {
+test("background badges the icon when something is due and arms one midnight timer", () => {
   const bg = runBackground([three]);
-  assert.deepEqual(bg.texts.at(-1), { id: "due", text: "1" });
+  assert.deepEqual(bg.texts.at(-1), DUE);
   assert.equal(bg.timers.length, 1);
   assert.equal(bg.timers[0].ms, 12 * 3600000);
   assert.equal(bg.execs[0].shell, logic.READ_COMMAND);
 });
 
-test("background re-reads on refresh and clears the count at zero", () => {
+test("background re-reads on refresh and clears the badge when nothing is due", () => {
   const bg = runBackground([three, "[]"]);
   bg.handlers["command.refresh"]({});
-  assert.deepEqual(bg.texts.at(-1), { id: "due", text: null });
+  assert.deepEqual(bg.texts.at(-1), CLEAR);
 });
 
 test("background keeps the last list when a read fails", () => {
@@ -194,13 +197,13 @@ test("background keeps the last list when a read fails", () => {
   bg.handlers["command.refresh"]({});
   bg.handlers["command.refresh"]({});
   bg.handlers["command.refresh"]({});
-  assert.deepEqual(bg.texts.at(-1), { id: "due", text: "1" });
+  assert.deepEqual(bg.texts.at(-1), DUE);
 });
 
 test("background takes the popup's list and recounts on focus events without reading", () => {
   const bg = runBackground([three]);
   bg.handlers["extension.tasks"]({ json: "[]" });
-  assert.deepEqual(bg.texts.at(-1), { id: "due", text: null });
+  assert.deepEqual(bg.texts.at(-1), CLEAR);
   bg.handlers["tab.focused"]({});
   bg.handlers["project.switched"]({});
   assert.equal(bg.execs.length, 1);
@@ -219,15 +222,14 @@ test("the read command is identical in logic.js and background.js", () => {
   assert.equal(logic.READ_COMMAND, 'python3 "$HOME/.claude/skills/upcoming/upcoming.py" list --json');
 });
 
-test("manifest declares the status item, popover, commands, events, icon and permissions", () => {
+test("manifest declares the top-bar item, popover, commands, events, icon and permissions", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
   const m = manifest.muxy;
   assert.equal(manifest.name, "upcoming");
   assert.equal(manifest.version, "0.1.0");
   assert.equal(m.background, "background.js");
-  assert.deepEqual(m.statusBarItems, [
-    { id: "due", icon: "calendar", side: "right", tooltip: "Upcoming", command: "show" },
-  ]);
+  assert.deepEqual(m.topbarItems, [{ id: "due", icon: "calendar", tooltip: "Upcoming", command: "show" }]);
+  assert.equal(m.statusBarItems, undefined);
   assert.equal(m.popovers[0].id, "list");
   assert.equal(m.popovers[0].entry, "popover.html");
   assert.deepEqual(m.commands, [
@@ -352,9 +354,9 @@ test("popup says so when a session can't be opened, and stays open", async () =>
 
 test("background retries a startup read that found the server disconnected, once, on the next tab focus", () => {
   const bg = runBackground([new Error("server is disconnected"), three]);
-  assert.deepEqual(bg.texts.at(-1), { id: "due", text: null });
+  assert.deepEqual(bg.texts.at(-1), CLEAR);
   bg.handlers["tab.focused"]({});
-  assert.deepEqual(bg.texts.at(-1), { id: "due", text: "1" });
+  assert.deepEqual(bg.texts.at(-1), DUE);
   bg.handlers["tab.focused"]({});
   assert.equal(bg.execs.length, 2);
 });

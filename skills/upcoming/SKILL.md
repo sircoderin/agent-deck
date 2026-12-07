@@ -1,6 +1,6 @@
 ---
 name: upcoming
-description: The user's dated tasks, their Upcoming list, shown in muxy's status bar. Use when they ask to add, remove, finish, move or list an upcoming or dated task, or say one of those tasks is done.
+description: The user's dated tasks, their Upcoming list, shown in muxy's top bar. Use when they ask to add, remove, finish, move or list an upcoming or dated task, or say one of those tasks is done.
 ---
 
 # Upcoming
@@ -23,5 +23,5 @@ python3 ~/.claude/skills/upcoming/upcoming.py link 3 <session-id>
 - To change a task, use `edit` with only the parts that change. Don't `rm` and `add` it again: that loses its linked session.
 - Keep titles to about 35 characters, because the popup is narrow. Put the details in the description, which stays hidden until the user opens it.
 - Change the list only when the user asks.
-- The list shows a count of due tasks but sends no notifications. Say so if they ask for a reminder that pops up.
+- muxy flags due tasks with a badge on its calendar icon but sends no notifications. Say so if they ask for a reminder that pops up.
 - Use the script, not the JSON file (`~/.config/agent-deck/upcoming.json`), so muxy updates.

@@ -8,7 +8,7 @@ Upcoming is the user's list of dated tasks that Claude Code manages through the
 The user has moved to muxy and won't use Upcoming in cmux any more. So:
 
 1. Make Upcoming independent of any terminal app: a task file plus `upcoming.py`.
-2. Show it in muxy as a status-bar item with a popup, updated by push, not polling.
+2. Show it in muxy as a top-bar item with a popup, updated by push, not polling.
 
 ## Goals
 
@@ -16,10 +16,12 @@ The user has moved to muxy and won't use Upcoming in cmux any more. So:
   `~/.config/cmux/upcoming.json` moves there automatically, once.
 - `upcoming.py` has no cmux code and works with cmux absent.
 - `upcoming.py list --json` prints the tasks for any app to read.
-- In muxy, a calendar icon in the status bar shows how many tasks are due today
-  or late; it shows no number when none are. Clicking it opens a popup with the
+- In muxy, a calendar icon in the top bar gets an alert badge
+  (`calendar.badge.exclamationmark`) while a task is due today or late. (Changed
+  from a status-bar count at the user's request: top-bar items can't show text,
+  so it flags that something is due, not how many.) Clicking it opens a popup with the
   whole list, styled like the cmux section (red when late, orange on the day).
-- The count updates within a second or two of any change made with
+- The badge updates within a second or two of any change made with
   `upcoming.py`, with no polling.
 - Clicking a task that has a linked Claude session resumes it in a new terminal tab.
 
@@ -43,8 +45,9 @@ The user has moved to muxy and won't use Upcoming in cmux any more. So:
 
 ## Approaches
 
-- **Status-bar item + popover (picked).** Always-visible count, full list one
-  click away, no screen space. Doesn't compete with the Agents panel.
+- **Top-bar item + popover (picked).** Always-visible badge, full list one
+  click away, no screen space. Doesn't compete with the Agents panel. A
+  status-bar item could show the count as text; the user preferred the top bar.
 - Docked right panel: always-visible list, but muxy's Agents panel shares the
   right dock with extension panels; opening one replaces the other.
 - A whole replacement sidebar: much bigger, loses muxy's built-in sidebar.
@@ -88,7 +91,7 @@ prompt). Storing a copy in muxy is ruled out by the anti-goals.
 
 ### Skill (skills/upcoming/SKILL.md)
 
-- No cmux mentions. Describe it as "your Upcoming list", shown in muxy's status bar.
+- No cmux mentions. Describe it as "your Upcoming list", shown in muxy's top bar.
 - Keep the rules (run `list` first for ids, use `edit` not rm+add, titles about
   35 characters, change only when asked, no pop-up reminders). Drop the sentence
   about the sidebar not updating unless the script is used, replace it with
@@ -105,18 +108,19 @@ prompt). Storing a copy in muxy is ruled out by the anti-goals.
   same style as the session switcher's (calendar motif).
 - Manifest:
   - `background`: `background.js`.
-  - `statusBarItems`: one item, id `due`, icon `calendar`, side `right`,
-    tooltip `Upcoming`, command `show`.
+  - `topbarItems`: one item, id `due`, icon `calendar`, tooltip `Upcoming`,
+    command `show`.
   - `popovers`: id `list`, entry `popover.html`, about 340 wide.
   - `commands`: `show` (`openPopover` → `list`, title `Upcoming: Show`) and
     `refresh` (`event`, title `Upcoming: Refresh`).
-  - Permissions: the minimum for exec, the status bar, the popover, opening a
+  - Permissions: the minimum for exec, the top bar, the popover, opening a
     terminal tab and typing into it, and finding the right project.
 - Reading: run `python3 "$HOME/.claude/skills/upcoming/upcoming.py" list --json`
   as one fixed shell command, so the user's remembered permission covers it. On
   failure (non-zero exit, bad JSON, denied), keep the last known list and log.
-- Background: read at start and on `command.refresh`; set the status item text
-  to the number of tasks with date ≤ today (local), or clear it at 0; set a
+- Background: read at start and on `command.refresh`; set the top-bar icon to
+  `calendar.badge.exclamationmark` while any task has date ≤ today (local),
+  else `calendar`; set a
   timeout to the next local midnight that recounts and re-arms. Also recount
   (no re-read) on `tab.focused` and `project.switched`, so a laptop that slept
   through midnight catches up as soon as it is used. The popup, on open, tells
