@@ -14,9 +14,15 @@
       {
         "id": "switch",
         "title": "Sessions: Switch",
-        "action": { "kind": "runScript", "script": "switcher.js" },
+        "action": {
+          "kind": "runScript",
+          "script": "switcher.js"
+        },
         "defaultShortcut": "cmd+j"
       }
-    ]
+    ],
+    "marketplace": {
+      "icon": "assets/icon.svg"
+    }
   }
 }

@@ -145,6 +145,13 @@ test("manifest declares the switch command and only the needed permissions", () 
   assert.ok(fs.existsSync(path.join(extensionDir, "switcher.js")));
 });
 
+test("manifest points to an icon file that exists", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(extensionDir, "package.json"), "utf8"));
+  assert.equal(manifest.muxy.marketplace.icon, "assets/icon.svg");
+  const svg = fs.readFileSync(path.join(extensionDir, "assets/icon.svg"), "utf8");
+  assert.match(svg, /^<svg[^>]*viewBox="0 0 256 256"/);
+});
+
 test("inside muxy, opens the picker and focuses the chosen pane", () => {
   const source = fs.readFileSync(path.join(extensionDir, "switcher.js"), "utf8");
   let opened = null;
