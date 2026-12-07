@@ -81,7 +81,7 @@ test("renderList shows the empty message", () => {
   assert.ok(logic.renderList([], TODAY, new Set()).includes("Nothing upcoming. Ask Claude to add a task."));
 });
 
-function fakePageMuxy({ projects }) {
+function fakePageMuxy({ projects, panes = [] }) {
   const calls = [];
   const rec = (name, result) => async (...args) => {
     calls.push([name, ...args]);
@@ -97,7 +97,7 @@ function fakePageMuxy({ projects }) {
         { id: "tab-9", paneIDs: ["pane-9"] },
       ]),
     },
-    panes: { send: rec("panes.send") },
+    panes: { send: rec("panes.send"), list: rec("panes.list", panes), focus: rec("panes.focus") },
   };
 }
 
@@ -110,7 +110,8 @@ test("openSession switches project, opens a terminal and types the resume comman
   });
   const ok = await logic.openSession(muxy, { session: VALID, dir: "/w/app/src" });
   assert.equal(ok, true);
-  assert.deepEqual(muxy.calls.filter((c) => c[0] !== "projects.list" && c[0] !== "tabs.list"), [
+  const reads = ["projects.list", "tabs.list", "panes.list"];
+  assert.deepEqual(muxy.calls.filter((c) => !reads.includes(c[0])), [
     ["projects.switchTo", "app"],
     ["tabs.open", { kind: "terminal" }],
     ["panes.send", "pane-9", `cd '/w/app/src' && claude --resume ${VALID}\r`],
@@ -244,6 +245,7 @@ test("manifest declares the top-bar item, popover, commands, events, icon and pe
   assert.deepEqual([...m.permissions].sort(), [
     "commands:exec",
     "panels:write",
+    "panes:read",
     "panes:write",
     "projects:read",
     "projects:write",
@@ -282,6 +284,7 @@ async function runPopover(stdout, { sendError, cached, holdExec } = {}) {
     projects: { list: async () => [{ id: "app", path: "/w/app", isActive: true }], switchTo: async () => {} },
     tabs: { open: async () => "t", list: async () => [{ id: "t", paneIDs: ["p"] }] },
     panes: {
+      list: async () => [],
       send: async (pane, text) => {
         if (sendError) throw new Error(sendError);
         calls.push(["send", pane, text]);
@@ -404,4 +407,40 @@ test("popup does not redraw when the fresh read matches the saved copy", async (
   const before = resizes();
   await page.release();
   assert.equal(resizes(), before);
+});
+
+const pane = (id, title, workingDirectory) => ({ id, title, workingDirectory });
+
+test("findOpenPane matches the chat name after Claude's status symbol", () => {
+  const panes = [pane("a", "✳ Other", "/w/app"), pane("b", "⠂ Fix login", "/w/app"), pane("c", "zsh", "/w/app")];
+  assert.equal(logic.findOpenPane(panes, { name: "Fix login", dir: "/w/app" }).id, "b");
+  assert.equal(logic.findOpenPane([pane("b", "Fix login", "/x")], { name: "Fix login", dir: "/w/app" }).id, "b");
+});
+
+test("findOpenPane uses the folder to tell same-named chats apart, and gives up if it still can't", () => {
+  const two = [pane("a", "✳ Same", "/w/one"), pane("b", "✳ Same", "/w/two")];
+  assert.equal(logic.findOpenPane(two, { name: "Same", dir: "/w/two" }).id, "b");
+  assert.equal(logic.findOpenPane(two, { name: "Same", dir: "/w/three" }), null);
+  assert.equal(logic.findOpenPane([...two, pane("c", "Same", "/w/two")], { name: "Same", dir: "/w/two" }), null);
+});
+
+test("findOpenPane needs a name and an exact title", () => {
+  const panes = [pane("a", "✳ Fix login page", "/w/app"), pane("b", "Claude Code", "/w/app")];
+  assert.equal(logic.findOpenPane(panes, { dir: "/w/app" }), null);
+  assert.equal(logic.findOpenPane(panes, { name: "Fix login", dir: "/w/app" }), null);
+});
+
+test("openSession jumps to the chat's open pane instead of opening a tab", async () => {
+  const muxy = fakePageMuxy({ projects: [], panes: [pane("p7", "✳ Fix login", "/w/app")] });
+  const ok = await logic.openSession(muxy, { session: VALID, dir: "/w/app", name: "Fix login" }, async () => {});
+  assert.equal(ok, true);
+  assert.deepEqual(muxy.calls.map((c) => c[0]), ["panes.list", "panes.focus"]);
+  assert.equal(muxy.calls[1][1], "p7");
+});
+
+test("openSession opens a tab when the chat isn't open", async () => {
+  const muxy = fakePageMuxy({ projects: [], panes: [pane("p7", "✳ Something else", "/w/app")] });
+  await logic.openSession(muxy, { session: VALID, dir: "/w/app", name: "Fix login" }, async () => {});
+  assert.ok(muxy.calls.some((c) => c[0] === "tabs.open"));
+  assert.ok(!muxy.calls.some((c) => c[0] === "panes.focus"));
 });

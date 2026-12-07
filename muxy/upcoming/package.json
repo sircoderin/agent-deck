@@ -8,6 +8,7 @@
       "panels:write",
       "tabs:read",
       "tabs:write",
+      "panes:read",
       "panes:write",
       "projects:read",
       "projects:write",

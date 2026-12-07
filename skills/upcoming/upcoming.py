@@ -86,9 +86,35 @@ def next_month(task):
             return d.isoformat()
 
 
+def chat_name(session):
+    """The chat's latest name, as Claude shows it in the terminal title: the one the
+    user set, else Claude's automatic one. None if it has none or isn't saved here."""
+    if not re.fullmatch(r"[0-9a-f-]{36}", session or ""):
+        return None
+    custom = auto = None
+    for path in SESSIONS.glob(f"*/{session}.jsonl"):
+        with open(path, encoding="utf-8") as lines:
+            for line in lines:
+                if '-title"' not in line:
+                    continue
+                try:
+                    o = json.loads(line)
+                except ValueError:
+                    continue
+                if o.get("type") == "custom-title" and o.get("customTitle"):
+                    custom = o["customTitle"]
+                elif o.get("type") == "ai-title" and o.get("aiTitle"):
+                    auto = o["aiTitle"]
+    return custom or auto
+
+
 def show(tasks, as_json=False):
     if as_json:
-        print(json.dumps(tasks))
+        out = []
+        for t in tasks:
+            name = chat_name(t.get("session"))
+            out.append({**t, "name": name} if name else t)
+        print(json.dumps(out))
         return
     for t in tasks:
         print(f"{t['id']}  {t['date']}  {t['title']}{'  (monthly)' if 'day' in t else ''}")

@@ -152,6 +152,40 @@ class UpcomingTest(unittest.TestCase):
         self.run_cli("add", "2099-01-01", "A")
         self.assertEqual(self.listed(), self.tasks())
 
+    def test_list_json_adds_the_chat_name_without_saving_it(self):
+        session = "11111111-2222-3333-4444-555555555555"
+        self.make_session(session)
+        path = self.home / f".claude/projects/-work-demo/{session}.jsonl"
+        lines = [
+            {"type": "ai-title", "aiTitle": "Auto one"},
+            {"type": "custom-title", "customTitle": "Mine"},
+            {"type": "ai-title", "aiTitle": "Auto two"},
+            {"type": "custom-title", "customTitle": "Mine renamed"},
+        ]
+        with open(path, "a") as f:
+            f.write("".join(json.dumps(x) + "\n" for x in lines))
+        self.run_cli("add", "2099-01-01", "A", session=session)
+        self.assertEqual(self.listed()[0]["name"], "Mine renamed")
+        self.assertNotIn("name", self.tasks()[0])
+
+    def test_list_json_falls_back_to_the_automatic_chat_name(self):
+        session = "11111111-2222-3333-4444-555555555555"
+        self.make_session(session)
+        path = self.home / f".claude/projects/-work-demo/{session}.jsonl"
+        with open(path, "a") as f:
+            f.write(json.dumps({"type": "ai-title", "aiTitle": "Auto"}) + "\n")
+        self.run_cli("add", "2099-01-01", "A", session=session)
+        self.assertEqual(self.listed()[0]["name"], "Auto")
+
+    def test_list_json_has_no_name_for_an_unnamed_or_missing_chat(self):
+        session = "11111111-2222-3333-4444-555555555555"
+        self.make_session(session)
+        self.run_cli("add", "2099-01-01", "A", session=session)
+        self.run_cli("add", "2099-01-02", "B")
+        self.assertEqual([("name" in t) for t in self.listed()], [False, False])
+        (self.home / f".claude/projects/-work-demo/{session}.jsonl").unlink()
+        self.assertNotIn("name", self.listed()[0])
+
     def test_list_json_with_no_tasks_is_an_empty_array(self):
         self.assertEqual(self.listed(), [])
 

@@ -83,6 +83,22 @@ function renderList(tasks, today, openIDs) {
   return tasks.map((t) => renderRow(t, today, openIDs.has(t.id))).join("");
 }
 
+// Claude names its terminal after the chat, behind a status symbol ("✳ Fix login").
+// Same rule as the session switcher.
+function cleanTitle(title) {
+  return (title || "").trim().replace(/^[^\p{L}\p{N}\s]+\s+/u, "").trim();
+}
+
+// The open pane running the task's chat, or null when none or more than one could be.
+function findOpenPane(panes, task) {
+  if (!task.name) return null;
+  const named = panes.filter((p) => cleanTitle(p.title) === task.name);
+  if (named.length === 1) return named[0];
+  const dir = (task.dir || "").replace(/\/+$/, "");
+  const here = named.filter((p) => (p.workingDirectory || "").replace(/\/+$/, "") === dir);
+  return here.length === 1 ? here[0] : null;
+}
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // A new terminal tab attaches a moment after tabs.open returns, and panes.send
@@ -103,6 +119,11 @@ async function sendWhenReady(muxy, paneID, text, wait) {
 async function openSession(muxy, task, wait = sleep) {
   const command = resumeCommand(task);
   if (!command) return false;
+  const open = findOpenPane(await muxy.panes.list(), task);
+  if (open) {
+    await muxy.panes.focus(open.id);
+    return true;
+  }
   const project = pickProject(await muxy.projects.list(), task.dir);
   if (project && !project.isActive) await muxy.projects.switchTo(project.id);
   const tabID = await muxy.tabs.open({ kind: "terminal" });
@@ -121,6 +142,7 @@ if (typeof module !== "undefined") {
     parseTasks,
     resumeCommand,
     pickProject,
+    findOpenPane,
     renderList,
     openSession,
   };

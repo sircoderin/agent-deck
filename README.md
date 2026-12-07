@@ -82,7 +82,7 @@ MIT, see [LICENSE](LICENSE).
 
 ## Muxy Upcoming
 
-`muxy/upcoming` shows your [Upcoming](#upcoming) list in muxy. A calendar icon in the top bar gets an alert badge while a task is due today or late. Click it for the whole list: red when late, orange on the day, and an arrow to show a task's description. Clicking a task that came from a Claude session opens a new terminal tab and resumes that session there.
+`muxy/upcoming` shows your [Upcoming](#upcoming) list in muxy. A calendar icon in the top bar gets an alert badge while a task is due today or late. Click it for the whole list: red when late, orange on the day, and an arrow to show a task's description. Clicking a task that came from a Claude session jumps to that chat's tab if it's open, and otherwise opens a new terminal tab and resumes it there.
 
 Install:
 
@@ -90,4 +90,4 @@ Install:
 2. When muxy asks whether the extension may run `python3 … upcoming.py list --json`, choose **Allow & Remember**. The first click on a task asks once more, to type into the new tab.
 3. For instant updates, install muxy's command line tool (**Install Command Line Tool…** in the muxy menu). After each change, `upcoming.py` tells a running muxy to refresh. Without the tool, changes still show up when you open the list or when muxy restarts. The badge also updates by itself at midnight, as tasks become due.
 
-Limits: a click always opens a new tab, even if that session is already open, because muxy doesn't tell extensions which session runs where. The list is read from this Mac, so it doesn't work while a remote project is selected. It sends no reminders.
+Limits: muxy doesn't tell extensions which chat runs in which tab, so the open tab is found by its title, which Claude sets to the chat's name. A chat that has no name yet (its tab just says "Claude Code"), or two open chats with the same name in the same folder, get a new tab instead. The list is read from this Mac, so it doesn't work while a remote project is selected. It sends no reminders.
