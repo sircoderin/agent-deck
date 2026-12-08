@@ -130,10 +130,14 @@ test("openSession with a bad session does nothing", async () => {
   assert.deepEqual(muxy.calls, []);
 });
 
-test("dueCount counts late and today", () => {
-  const tasks = [{ date: "2026-12-01" }, { date: TODAY }, { date: "2026-12-08" }];
-  assert.equal(background.dueCount(tasks, TODAY), 2);
-  assert.equal(background.dueCount([], TODAY), 0);
+test("badgeIcon: late beats today, today beats nothing", () => {
+  const late = { date: "2026-12-01" };
+  const today = { date: TODAY };
+  const later = { date: "2026-12-08" };
+  assert.equal(background.badgeIcon([later, today, late], TODAY), "calendar.badge.exclamationmark");
+  assert.equal(background.badgeIcon([today, later], TODAY), "calendar.badge.clock");
+  assert.equal(background.badgeIcon([later], TODAY), "calendar");
+  assert.equal(background.badgeIcon([], TODAY), "calendar");
 });
 
 test("msUntilMidnight counts to the next local midnight", () => {
@@ -443,4 +447,15 @@ test("openSession opens a tab when the chat isn't open", async () => {
   await logic.openSession(muxy, { session: VALID, dir: "/w/app", name: "Fix login" }, async () => {});
   assert.ok(muxy.calls.some((c) => c[0] === "tabs.open"));
   assert.ok(!muxy.calls.some((c) => c[0] === "panes.focus"));
+});
+
+test("background shows a clock badge when the only due task is today's", () => {
+  const today = JSON.stringify([
+    { id: 1, date: "2026-12-07", title: "Today" },
+    { id: 2, date: "2026-12-20", title: "Later" },
+  ]);
+  const bg = runBackground([today]);
+  assert.deepEqual(bg.texts.at(-1), { id: "due", icon: "calendar.badge.clock" });
+  bg.handlers["extension.tasks"]({ json: JSON.stringify([...JSON.parse(today), { id: 3, date: "2026-12-01", title: "Late" }]) });
+  assert.deepEqual(bg.texts.at(-1), DUE);
 });

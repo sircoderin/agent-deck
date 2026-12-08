@@ -1,4 +1,5 @@
-// Badges the top-bar calendar icon while a task is due today or late. Background scripts can't load other
+// Badges the top-bar calendar icon: a clock when a task is due today, an
+// exclamation mark when one is late. Bar icons can't be colored. Background scripts can't load other
 // files, so the read command and the date helper repeat logic.js (a test checks
 // the command matches: muxy remembers the permission per exact command).
 
@@ -9,8 +10,10 @@ function localDay(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function dueCount(tasks, today) {
-  return tasks.filter((t) => t.date <= today).length;
+function badgeIcon(tasks, today) {
+  if (tasks.some((t) => t.date < today)) return "calendar.badge.exclamationmark";
+  if (tasks.some((t) => t.date === today)) return "calendar.badge.clock";
+  return "calendar";
 }
 
 function msUntilMidnight(now) {
@@ -48,8 +51,7 @@ function main() {
   };
 
   const update = () => {
-    const due = dueCount(tasks, localDay(new Date())) > 0;
-    muxy.topbar.set({ id: "due", icon: due ? "calendar.badge.exclamationmark" : "calendar" });
+    muxy.topbar.set({ id: "due", icon: badgeIcon(tasks, localDay(new Date())) });
   };
 
   const armMidnight = () =>
@@ -84,7 +86,7 @@ function main() {
 }
 
 if (typeof muxy === "undefined") {
-  module.exports = { dueCount, msUntilMidnight };
+  module.exports = { badgeIcon, msUntilMidnight };
 } else {
   main();
 }

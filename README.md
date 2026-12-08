@@ -82,7 +82,7 @@ MIT, see [LICENSE](LICENSE).
 
 ## Muxy Upcoming
 
-`muxy/upcoming` shows your [Upcoming](#upcoming) list in muxy. A calendar icon in the top bar gets an alert badge while a task is due today or late. Click it for the whole list: red when late, orange on the day, and an arrow to show a task's description. Clicking a task that came from a Claude session jumps to that chat's tab if it's open, and otherwise opens a new terminal tab and resumes it there.
+`muxy/upcoming` shows your [Upcoming](#upcoming) list in muxy. A calendar icon in the top bar gets a clock badge when a task is due today and an exclamation mark when one is late. (Muxy draws bar icons in one color, so the colors are in the list.) Click it for the whole list: red when late, orange on the day, and an arrow to show a task's description. Clicking a task that came from a Claude session jumps to that chat's tab if it's open, and otherwise opens a new terminal tab and resumes it there.
 
 Install:
 
